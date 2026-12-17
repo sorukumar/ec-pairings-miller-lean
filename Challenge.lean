@@ -24,7 +24,7 @@ Ten theorems across five milestones (M1–M5) over Mathlib's `WeierstrassCurve.A
 - **M2 (Thm 3):** Genuine Weil Reciprocity `f(div g) = g(div f)` including infinity evaluation.
 - **M3 (Thms 4–6):** Canonical Miller functions, Weil pairing well-definedness, bilinearity, alternation, non-degeneracy.
 - **M4 (Thms 7–9):** Executable `millerLoopExec` proven equal to abstract `millerFun`, Tate & Optimal-Ate pairings.
-- **M5 (Thm 10):** Kernel-verified `BLS12-381` Optimal-Ate evaluation on canonical `G₁`, `G₂` (zero `native_decide`).
+- **M5 (Thm 10):** Kernel-verified `BLS12-381` pairing on canonical `G₁`, `G₂`: `|u|`-loop ate value `e` (`py_ecc` convention) and negative-seed (`u = -0xd201000000010000`) `optimalAtePairing` value `e⁻¹` (zero `native_decide`).
 -/
 
 @[expose] public section
@@ -255,7 +255,7 @@ theorem optimal_ate_pairing_bilinear_and_tate_relation {p k r : ℕ} [Fact p.Pri
       (Int.gcd m r = 1 → ∀ Q P : W.Point, r • Q = 0 → π Q = u • Q → π P = P →
         (optimalAtePairing W u r (p ^ k) Q P = 1 ↔ tatePairing W r (p ^ k) Q P = 1))) := by sorry
 
-/-- **Theorem 10 (M5).** Kernel-verified `BLS12-381` Optimal-Ate evaluation on canonical `G₁`, `G₂` (zero `native_decide`). -/
+/-- **Theorem 10 (M5).** Kernel-verified `BLS12-381` pairing on canonical `G₁`, `G₂` (zero `native_decide`): `e = f ^ finalExp` is the ate pairing with loop length `|u|` (`py_ecc` convention), and `optimalAtePairing` at the negative seed `u = -0xd201000000010000` equals `e⁻¹ = towerEval α v (-w) bls12381_pairing_vec`. -/
 theorem bls12381_concrete_optimal_ate_evaluation :
     Nat.Prime bls12381_p ∧ Nat.Prime bls12381_r ∧ bls12381_r ∣ bls12381_p ^ 12 - 1 ∧
     (∃ (K : Type) (_ : Field K) (_ : DecidableEq K) (_ : Algebra (ZMod bls12381_p) K) (α v w : K),
@@ -268,9 +268,13 @@ theorem bls12381_concrete_optimal_ate_evaluation :
       ∃ (hG₁ : (bls12381Curve K).Nonsingular (ι bls12381_G1x) (ι bls12381_G1y)) (hG₂ : (bls12381Curve K).Nonsingular x₂ y₂),
         let G₁ : (bls12381Curve K).Point := .some _ _ hG₁; let G₂ : (bls12381Curve K).Point := .some _ _ hG₂
         let f := millerLoopExec (bls12381Curve K) bls12381_u_abs G₂ G₁; let e := f ^ bls12381_finalExp
-        G₁ ≠ 0 ∧ bls12381_r • G₁ = 0 ∧ G₂ ≠ 0 ∧ bls12381_r • G₂ = 0 ∧
+        bls12381_r • G₁ = 0 ∧ bls12381_r • G₂ = 0 ∧
+        (millerLoopAux (bls12381Curve K) G₂ G₁ bls12381_u_abs).2 = bls12381_u_abs • G₂ ∧
         f = towerEval α v w bls12381_miller_vec ∧ e = towerEval α v w bls12381_pairing_vec ∧
-        e⁻¹ = towerEval α v (-w) bls12381_pairing_vec ∧ e ≠ 1 ∧ e ^ bls12381_r = 1 ∧
+        e⁻¹ = towerEval α v (-w) bls12381_pairing_vec ∧
+        optimalAtePairing (bls12381Curve K) (-(bls12381_u_abs : ℤ)) bls12381_r (bls12381_p ^ 12) G₂ G₁ =
+          towerEval α v (-w) bls12381_pairing_vec ∧
+        e ≠ 1 ∧ e ^ bls12381_r = 1 ∧
         (millerLoopExec (bls12381Curve K) bls12381_u_abs G₂ (2 • G₁)) ^ bls12381_finalExp = e ^ 2 ∧
         (millerLoopExec (bls12381Curve K) bls12381_u_abs (2 • G₂) G₁) ^ bls12381_finalExp = e ^ 2) := by sorry
 
