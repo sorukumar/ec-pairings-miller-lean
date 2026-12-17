@@ -1,0 +1,26 @@
+{
+  "title": "Complete Machine-Checked Elliptic Curve Pairings, Miller's Algorithm, and Concrete BLS12-381 Evaluation (Lean 4 Formalization)",
+  "description": "Complete, sorry-free Lean 4 (v4.35.0 + Mathlib) formalization proving ten theorems across five milestones (M1–M5) on elliptic curve divisors, Weil reciprocity, the Weil pairing, Miller's algorithm, the reduced Tate–Lichtenbaum pairing, the Optimal-Ate pairing, and concrete kernel-checked BLS12-381 pairing evaluation over Mathlib's general affine Weierstrass curves (WeierstrassCurve.Affine), relying strictly on standard foundations (propext, Classical.choice, Quot.sound) with zero native_decide: (1) Dedekind domain structure of W.CoordinateRing, discrete valuations at all affine points and infinity, finite support, and degree-zero principal divisors in all characteristics; (2) exact principal divisors of vertical, line, and chord-and-tangent functions; (3) Weil reciprocity f(div g) = g(div f) including infinity via a global tame-symbol product formula in all characteristics; (4) canonical Miller functions, divisor identities, and exact additive composition law; (5) Weil pairing shift-independence, bilinearity, alternation, skew-symmetry, and n-th root of unity property; (6) full non-degeneracy of the Weil pairing (char K not dividing n) via formal-group unramifiedness, an all-characteristic Bezout-discriminant pole-degree parallelogram law proving |E[n]| = n^2, Galois descent, and Abel–Jacobi; (7) exact algebraic equivalence between the computable binary double-and-add Miller loop millerLoopExec and abstract evaluation evalAt W Q (millerFun W n P); (8) well-definedness, bilinearity, and the unshifted formula for the reduced Tate–Lichtenbaum pairing over finite fields; (9) the Optimal-Ate pairing power relation with the Tate pairing, bilinearity on G_2 x G_1, and non-degeneracy equivalence for arbitrary nonzero signed loop parameters u in Z; and (10) concrete kernel-verified BLS12-381 optimal-Ate evaluation over every field K containing canonical F_{p^12} tower roots (alpha, v, w), including unconditional kernel-checked primality of both the 381-bit field modulus p and 255-bit subgroup order r, canonical F_{p^12} tower irreducibility, subgroup orders r • G_1 = 0 and r • G_2 = 0, exact 63-bit Miller loop output and accumulator point, exact Hayashida–Hayasaka–Teruya final exponentiation value e (py_ecc |u|-loop convention) and negative-seed optimalAtePairing value e^-1, non-triviality e != 1, e^r = 1, and concrete bilinearity on (G_2, 2 • G_1) and (2 • G_2, G_1).",
+  "upload_type": "software",
+  "license": "Apache-2.0",
+  "creators": [
+    {
+      "name": "Kumar, Saurabh",
+      "orcid": "0009-0004-7944-3492"
+    }
+  ],
+  "keywords": [
+    "Elliptic Curve Pairings",
+    "Miller's Algorithm",
+    "Weil Reciprocity",
+    "Weil Pairing",
+    "Tate-Lichtenbaum Pairing",
+    "Optimal-Ate Pairing",
+    "BLS12-381",
+    "Pairing-Based Cryptography",
+    "Applied Cryptography",
+    "Lean 4",
+    "Formal Verification",
+    "Mathlib"
+  ]
+}

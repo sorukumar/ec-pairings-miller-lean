@@ -1,0 +1,18 @@
+{
+  "challenge_module": "Challenge",
+  "solution_module": "Solution",
+  "theorem_names": [
+    "EcPairingsMiller.coordinateRing_isDedekindDomain_and_principal_deg_zero",
+    "EcPairingsMiller.line_and_vertical_divisor_group_law",
+    "EcPairingsMiller.weil_reciprocity",
+    "EcPairingsMiller.miller_function_divisor_existence",
+    "EcPairingsMiller.weil_pairing_well_defined_bilinear_alternating",
+    "EcPairingsMiller.weil_pairing_nondegenerate",
+    "EcPairingsMiller.executable_miller_loop_eq_divisor_function",
+    "EcPairingsMiller.tate_pairing_well_defined_and_bilinear",
+    "EcPairingsMiller.optimal_ate_pairing_bilinear_and_tate_relation",
+    "EcPairingsMiller.bls12381_concrete_optimal_ate_evaluation"
+  ],
+  "definition_names": [],
+  "permitted_axioms": ["propext", "Quot.sound", "Classical.choice"]
+}

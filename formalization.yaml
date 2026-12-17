@@ -1,0 +1,452 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/mathlib-initiative/formalization.yaml/main/schema/v0.4.schema.json
+version: "v0.4"
+
+project:
+  name: "Complete Machine-Checked Elliptic Curve Pairings, Miller's Algorithm, and Concrete BLS12-381 Evaluation"
+  description: >-
+    Machine-checked Lean 4 (v4.35.0 + Mathlib) formalization proving ten
+    theorems across five milestones (M1–M5) on elliptic curve divisors, Weil
+    reciprocity, the Weil pairing, Miller's algorithm, the reduced
+    Tate–Lichtenbaum pairing, the Optimal-Ate pairing, and concrete
+    kernel-verified BLS12-381 pairing evaluation over Mathlib's general affine
+    Weierstrass curves (`WeierstrassCurve.Affine`, `W.Δ ≠ 0`), providing
+    machine-checked algebraic and computational foundations for pairing-based
+    cryptographic libraries (blst, arkworks, gnark, py_ecc, Ethereum EIP-2537,
+    Zcash, and Filecoin). Every proof relies strictly on standard Lean/Mathlib
+    axioms (`propext`, `Classical.choice`, `Quot.sound`) with zero `sorry` and
+    zero `native_decide`.
+    Milestone M1 (Theorems 1–2):
+    (1) `coordinateRing_isDedekindDomain_and_principal_deg_zero`: proves that
+    for any smooth affine Weierstrass curve `W` over any field `K` (in all
+    characteristics, including char 2 and char 3), `W.CoordinateRing` is a
+    Dedekind domain, `ordAt` defines discrete valuations at all affine points
+    and infinity with finite support, and over an algebraically closed field
+    every nonzero rational function has degree-zero principal divisor and
+    trivial principal divisor iff constant;
+    (2) `line_and_vertical_divisor_group_law`: proves exact principal divisors
+    for `vertFun`, `lineFun`, and `chordTangentFun` over any field `K`.
+    Milestone M2 (Theorem 3):
+    (3) `weil_reciprocity`: proves genuine Weil reciprocity `f(div g) = g(div f)`
+    including evaluation at infinity over any algebraically closed field in all
+    characteristics via a global tame-symbol product formula `∏_P [f, g]_P = 1`,
+    coordinate-ring negation involution, exact fiber-norm multiplicity, and
+    Steinberg subtraction reduction.
+    Milestone M3 (Theorems 4–6):
+    (4) `miller_function_divisor_existence`: proves exact divisors and the exact
+    additive composition law `f_{a+b, P} = f_{a, P} * f_{b, P} * g_{aP, bP}` for
+    canonical Miller functions over any field `K`;
+    (5) `weil_pairing_well_defined_bilinear_alternating`: proves shift-
+    independence, bilinearity in both arguments, alternation `e_n(P, P) = 1`,
+    skew-symmetry `e_n(Q, P) = e_n(P, Q)⁻¹`, nonvanishing, and `e_n(P, Q)^n = 1`
+    over `[IsAlgClosed K]` when `(n : K) ≠ 0`;
+    (6) `weil_pairing_nondegenerate`: proves full non-degeneracy of the Weil
+    pairing (`char K ∤ n`) in all characteristics via formal-group expansion
+    mod `m_0^2`, an explicit universal `ℤ[a₁, a₂, a₃, a₄, a₆, r]` Bezout
+    identity for `W.Δ` giving the exact pole-degree parallelogram law and
+    `|E[n]| = n²`, Galois descent under translation automorphisms, and
+    Abel–Jacobi on `W.Point`.
+    Milestone M4 (Theorems 7–9):
+    (7) `executable_miller_loop_eq_divisor_function`: proves exact algebraic
+    equivalence between the computable binary double-and-add Miller loop
+    `millerLoopExec` (and accumulator `(millerLoopAux W P Q n).2 = n • P`) and
+    abstract divisor-function evaluation `evalAt W Q (millerFun W n P)` over
+    any field `K` whenever `Q` avoids `0` and `±(k • P)` for `1 ≤ k ≤ n`;
+    (8) `tate_pairing_well_defined_and_bilinear`: proves shift-independence,
+    triviality on `n • R`, bilinearity in both arguments, `n`-th root of unity,
+    and the unshifted formula `tatePairing W n q P Q = evalAt W Q (millerFun W n P)^((q-1)/n)`
+    for the reduced Tate–Lichtenbaum pairing over finite fields (`8 < Nat.card W.Point`);
+    (9) `optimal_ate_pairing_bilinear_and_tate_relation`: proves the Optimal-Ate
+    power identity `e_opt(Q, P)^c = e_Tate(Q, P)^m` for arbitrary nonzero signed
+    loop length `u : ℤ` (covering negative-seed curves such as BLS12-381),
+    bilinearity on `G₂ × G₁` when `gcd(c, r) = 1`, and non-degeneracy
+    equivalence `e_opt = 1 ↔ e_Tate = 1` when `gcd(m, r) = 1`.
+    Milestone M5 (Theorem 10):
+    (10) `bls12381_concrete_optimal_ate_evaluation`: proves unconditionally
+    inside Lean's kernel `Nat.Prime bls12381_p` (381-bit field modulus via
+    136-step affine CM scalar-multiplication certificate and elementary
+    `Nat.card E(ZMod q) ≤ 2q + 1`), `Nat.Prime bls12381_r` (255-bit subgroup
+    order via Pocklington certificate), `bls12381_r ∣ bls12381_p ^ 12 - 1`,
+    existence and irreducibility of the canonical `𝔽_{p¹²} = 𝔽_p[α, v, w]`
+    tower, and universally for every field `K` carrying roots `(α, v, w)` of
+    `α² + 1 = 0`, `v³ = 1 + α`, `w² = v`: exact subgroup orders `r • G₁ = 0`
+    and `r • G₂ = 0`, exact 63-bit Miller loop value `f = towerEval α v w bls12381_miller_vec`
+    and accumulator `|u| • G₂`, exact Hayashida–Hayasaka–Teruya final
+    exponentiation `e = f ^ bls12381_finalExp = towerEval α v w bls12381_pairing_vec`
+    (`py_ecc` `|u|`-loop convention), exact reconciliation with negative-seed
+    `optimalAtePairing` at `u = -0xd201000000010000` (`e⁻¹ = towerEval α v (-w) bls12381_pairing_vec`),
+    non-triviality `e ≠ 1`, `e ^ r = 1`, and concrete bilinearity on
+    `(G₂, 2 • G₁)` and `(2 • G₂, G₁)`. A companion module
+    `EcPairingsMiller.ExecutableBLS12381` provides a computable `[Field Fp12Exec]`
+    realizing the tower so `millerLoopExec` and `^ bls12381_finalExp` run live
+    via `#eval`.
+  authors:
+    - "Saurabh Kumar"
+  responsible_maintainers:
+    - "Saurabh Kumar"
+  license: "Apache-2.0"
+
+sources:
+  - title: "Complete Machine-Checked Elliptic Curve Pairings, Miller's Algorithm, and Concrete BLS12-381 Evaluation (Lean 4 formalization and original proof architecture)"
+    authors:
+      - "Saurabh Kumar"
+    type: "original-proof"
+    relationship: "other"
+    note: >-
+      Author ORCID: 0009-0004-7944-3492 (GitHub: sorukumar). End-to-end Lean 4
+      formalization of classical and modern pairing theory together with
+      original all-characteristic proof architecture and concrete kernel-checked
+      BLS12-381 certification: (i) all-characteristic tame-symbol Weil
+      reciprocity directly on Mathlib's 5-coefficient `WeierstrassCurve.Affine`
+      (Theorems 1–3); (ii) all-characteristic universal
+      `ℤ[a₁, a₂, a₃, a₄, a₆, r]` Bezout-discriminant pole-degree parallelogram
+      law proving `|E[n]| = n²` and full Weil pairing non-degeneracy including
+      char 2 and char 3 (Theorems 4–6); (iii) exact algebraic equivalence
+      between computable binary `millerLoopExec` and abstract `evalAt (millerFun)`,
+      and signed-integer Optimal-Ate theory covering negative-seed curves
+      (Theorems 7–9); and (iv) pure kernel-verified concrete BLS12-381
+      evaluation (unconditional primality of 381-bit `p` and 255-bit `r`,
+      balanced logarithmic-depth Miller and HHT final-exponentiation chains,
+      exact `|u|`-loop vs negative-seed `e` / `e⁻¹` reconciliation, functorial
+      transport across all fields carrying tower roots `(α, v, w)`, and live
+      `#eval` execution on computable `Fp12Exec`, Theorem 10).
+    author_endorsement: "participated"
+  - title: "The Weil Pairing, and Its Efficient Calculation"
+    authors:
+      - "Victor S. Miller"
+    id: "doi:10.1007/s00145-004-0315-8"
+    type: "paper"
+    location: "Journal of Cryptology 17(4), pp. 235–261 (2004)"
+    relationship: "other"
+    note: >-
+      Foundational algorithm and proof for canonical Miller functions and the
+      binary double-and-add Miller loop formalized in Theorems 4, 5, and 7.
+    author_endorsement: "not-contacted"
+  - title: "The Arithmetic of Elliptic Curves"
+    authors:
+      - "Joseph H. Silverman"
+    id: "doi:10.1007/978-0-387-09494-6"
+    type: "book"
+    location: "2nd ed., Graduate Texts in Mathematics 106, Springer (2009), Chapters II, III (§3.8), and XI (§11.4–11.8)"
+    relationship: "other"
+    note: >-
+      Standard reference for divisors on smooth elliptic curves, Weil
+      reciprocity, Weil pairing properties and non-degeneracy, Tate–Lichtenbaum
+      pairing, and Miller's algorithm formalized across Theorems 1–8.
+    author_endorsement: "not-contacted"
+  - title: "Elliptic Curves: Number Theory and Cryptography"
+    authors:
+      - "Lawrence C. Washington"
+    id: "isbn:978-1-4200-7146-7"
+    type: "book"
+    location: "2nd ed., Chapman & Hall/CRC (2008), Chapter 11 (§11.1–11.6)"
+    relationship: "other"
+    note: >-
+      Standard cryptographic reference for Weil reciprocity, explicit divisor
+      formulas for the Weil and reduced Tate–Lichtenbaum pairings, and Miller's
+      algorithm formalized in Theorems 2–8.
+    author_endorsement: "not-contacted"
+  - title: "A Remark Concerning m-Divisibility and the Discrete Logarithm in the Divisor Class Group of Curves"
+    authors:
+      - "Gerhard Frey"
+      - "Hans-Georg Rück"
+    id: "doi:10.1090/S0025-5718-1994-1218343-6"
+    type: "paper"
+    location: "Mathematics of Computation 62(206), pp. 865–874 (1994)"
+    relationship: "other"
+    note: >-
+      Introduced the cryptographic Tate–Lichtenbaum pairing over finite fields
+      formalized in Theorem 8.
+    author_endorsement: "not-contacted"
+  - title: "Optimal Pairings"
+    authors:
+      - "Frederik Vercauteren"
+    id: "doi:10.1109/TIT.2009.2034881"
+    type: "paper"
+    location: "IEEE Transactions on Information Theory 56(1), pp. 455–461 (2010); IACR ePrint 2008/096"
+    relationship: "other"
+    note: >-
+      Introduced Optimal-Ate pairings and the Frobenius power relation with the
+      reduced Tate pairing formalized for arbitrary signed loop length `u : ℤ`
+      in Theorem 9 and instantiated concretely on BLS12-381 in Theorem 10.
+    author_endorsement: "not-contacted"
+  - title: "Efficient Final Exponentiation via Cyclotomic Structure for Pairings over Families of Elliptic Curves"
+    authors:
+      - "Daiki Hayashida"
+      - "Kenichiro Hayasaka"
+      - "Tadanori Teruya"
+    id: "https://eprint.iacr.org/2020/875"
+    type: "paper"
+    location: "IACR Cryptology ePrint Archive 2020/875 (2020)"
+    relationship: "other"
+    note: >-
+      Provides the BLS12 final-exponentiation hard-part factorization used to
+      certify `f ^ bls12381_finalExp = towerEval α v w bls12381_pairing_vec`
+      inside the Lean kernel in Theorem 10 (`EcPairingsMiller/M5/FinalExpCert.lean`).
+    author_endorsement: "not-contacted"
+  - title: "The Eta Pairing Revisited"
+    authors:
+      - "Florian Hess"
+      - "Nigel P. Smart"
+      - "Frederik Vercauteren"
+    id: "doi:10.1109/TIT.2006.881709"
+    type: "paper"
+    location: "IEEE Transactions on Information Theory 52(10), pp. 4595–4602 (2006); IACR ePrint 2006/110"
+    relationship: "background"
+    note: >-
+      Background reference introducing the Ate pairing on Frobenius eigenspaces
+      `G₂ × G₁`, generalized to signed Optimal-Ate pairings in Theorem 9.
+    author_endorsement: "not-contacted"
+  - title: "Constructing Elliptic Curves with Prescribed Embedding Degrees"
+    authors:
+      - "Paulo S. L. M. Barreto"
+      - "Ben Lynn"
+      - "Michael Scott"
+    id: "doi:10.1007/3-540-36413-7_19"
+    type: "paper"
+    location: "SCN 2002, LNCS 2576, pp. 257–267 (2003)"
+    relationship: "background"
+    note: >-
+      Background reference introducing the BLS pairing-friendly elliptic curve
+      family instantiated concretely on BLS12-381 in Theorem 10.
+    author_endorsement: "not-contacted"
+
+related_formalizations: []
+
+classification:
+  arxiv:
+    - "cs.CR"
+    - "math.NT"
+    - "math.AG"
+    - "cs.LO"
+  msc2020:
+    - "94A60"
+    - "11G20"
+    - "14H52"
+    - "68V20"
+    - "11Y16"
+
+status:
+  scope: >-
+    Complete, sorry-free formalization of all ten frozen theorems across
+    Milestones M1–M5 in Lean 4.35.0 + Mathlib, relying strictly on
+    `[propext, Classical.choice, Quot.sound]` with zero `native_decide`:
+    Dedekind domain structure, discrete valuations, and line/vertical divisor
+    group law (M1, Theorems 1–2); all-characteristic tame-symbol Weil
+    reciprocity including infinity (M2, Theorem 3); canonical Miller functions,
+    Weil pairing properties, and all-characteristic full Weil pairing
+    non-degeneracy via `|E[n]| = n²` and Galois descent (M3, Theorems 4–6);
+    exact equivalence of computable `millerLoopExec` with abstract `millerFun`,
+    reduced Tate–Lichtenbaum pairing well-definedness and bilinearity, and
+    signed Optimal-Ate pairing theory (M4, Theorems 7–9); and concrete
+    kernel-verified BLS12-381 optimal-Ate evaluation including unconditional
+    primality of both 381-bit `p` and 255-bit `r`, canonical `𝔽_{p¹²}` tower
+    irreducibility, exact `|u|`-loop and negative-seed pairing outputs,
+    non-triviality, order-`r`, bilinearity, and functorial transport across all
+    fields carrying tower roots `(α, v, w)` (M5, Theorem 10), accompanied by a
+    computable `[Field Fp12Exec]` module enabling live `#eval` execution.
+    Not formalized: general Galois-cohomological non-degeneracy of the reduced
+    Tate pairing over arbitrary finite fields (Theorem 9 proves exact
+    equivalence `e_opt = 1 ↔ e_Tate = 1` when `gcd(c, r) = gcd(m, r) = 1`, and
+    Theorem 10 proves concrete non-triviality `e ≠ 1` on BLS12-381 `(G₂, G₁)`
+    directly), curve point-count formulas `#E(𝔽_p) = h₁ r` and
+    `#E'(𝔽_{p²}) = h₂ r`, and constant-time hardware implementation hardening.
+  sorry_count: 0
+  sorry_in_definitions: 0
+  axioms:
+    - "propext"
+    - "Quot.sound"
+    - "Classical.choice"
+  main_results:
+    - declaration: "EcPairingsMiller.coordinateRing_isDedekindDomain_and_principal_deg_zero"
+      file: "EcPairingsMiller/M1_Divisors.lean"
+      sorry_count: 0
+      axioms: ["propext", "Quot.sound", "Classical.choice"]
+      comparator_config: "comparator.json"
+      literature_dependencies: []
+    - declaration: "EcPairingsMiller.line_and_vertical_divisor_group_law"
+      file: "EcPairingsMiller/M1_Divisors.lean"
+      sorry_count: 0
+      axioms: ["propext", "Quot.sound", "Classical.choice"]
+      comparator_config: "comparator.json"
+      literature_dependencies: []
+    - declaration: "EcPairingsMiller.weil_reciprocity"
+      file: "EcPairingsMiller/M2_WeilReciprocity.lean"
+      sorry_count: 0
+      axioms: ["propext", "Quot.sound", "Classical.choice"]
+      comparator_config: "comparator.json"
+      literature_dependencies: []
+    - declaration: "EcPairingsMiller.miller_function_divisor_existence"
+      file: "EcPairingsMiller/M3_WeilPairing.lean"
+      sorry_count: 0
+      axioms: ["propext", "Quot.sound", "Classical.choice"]
+      comparator_config: "comparator.json"
+      literature_dependencies: []
+    - declaration: "EcPairingsMiller.weil_pairing_well_defined_bilinear_alternating"
+      file: "EcPairingsMiller/M3_WeilPairing.lean"
+      sorry_count: 0
+      axioms: ["propext", "Quot.sound", "Classical.choice"]
+      comparator_config: "comparator.json"
+      literature_dependencies: []
+    - declaration: "EcPairingsMiller.weil_pairing_nondegenerate"
+      file: "EcPairingsMiller/M3_WeilPairing.lean"
+      sorry_count: 0
+      axioms: ["propext", "Quot.sound", "Classical.choice"]
+      comparator_config: "comparator.json"
+      literature_dependencies: []
+    - declaration: "EcPairingsMiller.executable_miller_loop_eq_divisor_function"
+      file: "EcPairingsMiller/M4_MillerAndAte.lean"
+      sorry_count: 0
+      axioms: ["propext", "Quot.sound", "Classical.choice"]
+      comparator_config: "comparator.json"
+      literature_dependencies: []
+    - declaration: "EcPairingsMiller.tate_pairing_well_defined_and_bilinear"
+      file: "EcPairingsMiller/M4_MillerAndAte.lean"
+      sorry_count: 0
+      axioms: ["propext", "Quot.sound", "Classical.choice"]
+      comparator_config: "comparator.json"
+      literature_dependencies: []
+    - declaration: "EcPairingsMiller.optimal_ate_pairing_bilinear_and_tate_relation"
+      file: "EcPairingsMiller/M4_MillerAndAte.lean"
+      sorry_count: 0
+      axioms: ["propext", "Quot.sound", "Classical.choice"]
+      comparator_config: "comparator.json"
+      literature_dependencies: []
+    - declaration: "EcPairingsMiller.bls12381_concrete_optimal_ate_evaluation"
+      file: "EcPairingsMiller/M5_BLS12381Concrete.lean"
+      sorry_count: 0
+      axioms: ["propext", "Quot.sound", "Classical.choice"]
+      comparator_config: "comparator.json"
+      literature_dependencies: []
+
+automation:
+  methods:
+    - method: "manual"
+      tool_setup: >-
+        Author-led problem formulation, five-milestone decomposition (M1–M5),
+        frozen `Challenge.lean` theorem specification, literature and convention
+        alignment (Miller, Silverman, Washington, Vercauteren, HHT, IETF /
+        py_ecc BLS12-381 test vectors), verification-pipeline design, and final
+        technical and editorial review of all declarations and documentation.
+    - method: "agent"
+      models:
+        - "gemini-4-neon-xhigh"
+        - "claude-opus"
+      framework: "Antigravity CLI / Claude Code CLI"
+      tool_setup: >-
+        Author-directed Lean 4.35.0 + Mathlib proof drafting, tactic and
+        logarithmic-depth certificate-chain engineering, independent
+        cross-model audit, and mechanical verification via `lake build --wfail`,
+        `#print axioms`, and paranoid multi-kernel Comparator.
+      cost:
+        wall_time: "~7 hours across five milestones (M1–M5), certificate engineering, audit, and packaging"
+        hardware: "12-core x86_64 Ubuntu server (128 GiB RAM, CPU-only)"
+      prompting_notes: >-
+        Developed under author direction against a frozen ten-theorem
+        `Challenge.lean` specification with milestone-by-milestone mechanical
+        verification, balanced binary-tree `Chain` certificates for pure kernel
+        reduction on 381-bit arithmetic, and cross-model review of all theorem
+        statements and documentation.
+  notes: >-
+    All ten compared declarations (publicly exposed by `Solution.lean`) compile
+    without placeholders or `native_decide` under Lean 4.35.0
+    (`lake build --wfail` with 0 errors and 0 warnings), depend strictly on
+    `[propext, Classical.choice, Quot.sound]`, and passed local multi-kernel
+    verification with `lake comparator --config comparator.json --paranoid
+    --inadvisably-no-sandbox` across all six kernels (`Lean paranoid`,
+    `lean4lean`, `nanoda`, `con-leche`, `con-ron`, `Lean default`: `Your
+    solution is okay!`; separate from any Palomar Registry sandboxed
+    verification).
+
+fidelity:
+  divergences: >-
+    (1) Theorems 1–3 (`M1`–`M2`) operate directly on Mathlib's general
+    5-coefficient affine model `WeierstrassCurve.Affine K` (`W.Δ ≠ 0`) across
+    all characteristics (including char 2 and char 3), avoiding any short
+    Weierstrass restriction. The degree-zero and constancy clauses of Theorem 1
+    and Weil reciprocity (Theorem 3) assume `[IsAlgClosed K]`, while the
+    Dedekind domain, discrete valuation, finite-support, and line/vertical
+    divisor group law statements hold over an arbitrary field `K`.
+    (2) Theorems 5–6 (`M3`) prove all Weil pairing properties and full
+    non-degeneracy over `[IsAlgClosed K]` for `1 ≤ n` and `(n : K) ≠ 0`
+    (`char K ∤ n`), using an explicit universal `ℤ[a₁, a₂, a₃, a₄, a₆, r]`
+    Bezout identity for `W.Δ` to prove `|E[n]| = n²` without assuming
+    `char K ≠ 2, 3`.
+    (3) Theorem 7 (`M4`) proves exact equality between `millerLoopExec` and
+    `evalAt W Q (millerFun W n P)` under the explicit non-pole hypothesis
+    `Q ≠ 0` and `∀ k, 1 ≤ k → k ≤ n → Q ≠ k • P ∧ Q ≠ -(k • P)`.
+    (4) Theorems 8–9 (`M4`) assume `8 < Nat.card W.Point` over a finite field
+    `K` so that shift points avoiding up to eight forbidden points exist in the
+    shift-independence and bilinearity proofs. General Galois-cohomological
+    non-degeneracy of the reduced Tate pairing over arbitrary finite fields is
+    outside scope; Theorem 9 establishes `optimalAtePairing = 1 ↔ tatePairing = 1`
+    under `Int.gcd c r = 1` and `Int.gcd m r = 1`, and Theorem 10 proves
+    concrete non-triviality `e ≠ 1` on BLS12-381 `(G₂, G₁)` directly.
+    (5) Theorem 10 (`M5`) proves `Nat.Prime bls12381_p`, `Nat.Prime bls12381_r`,
+    `bls12381_r ∣ bls12381_p ^ 12 - 1`, tower existence, exact `|u|`-loop and
+    negative-seed `optimalAtePairing` outputs (`e` and `e⁻¹`), `e ≠ 1`,
+    `e ^ r = 1`, and concrete bilinearity on `(G₂, 2 • G₁)` and `(2 • G₂, G₁)`
+    universally over every field `K` carrying roots `(α, v, w)` of the tower
+    equations. Curve point-count formulas `#E(𝔽_p) = h₁ r` and
+    `#E'(𝔽_{p²}) = h₂ r` and side-channel/constant-time hardware hardening are
+    outside scope.
+
+review:
+  status: "agent-reviewed"
+  notes: >-
+    Verified locally under Lean 4.35.0 with `lake build --wfail` (0 errors,
+    0 warnings across all 32 modules including `Challenge`, `Solution`, and
+    `EcPairingsMiller.ExecutableBLS12381`), `#print axioms` on all ten compared
+    declarations (strictly `[propext, Classical.choice, Quot.sound]`), live
+    `#eval` execution of `millerLoopExec` and `^ bls12381_finalExp` on
+    `Fp12Exec` matching `bls12381_miller_vec` and `bls12381_pairing_vec`,
+    v0.4 JSON Schema and cross-field validation, and local paranoid multi-kernel
+    Comparator (`lake comparator --config comparator.json --paranoid
+    --inadvisably-no-sandbox`) across all six kernels (`Lean paranoid`,
+    `lean4lean`, `nanoda`, `con-leche`, `con-ron`, `Lean default`: `Your
+    solution is okay!`; separate from any Palomar Registry sandboxed
+    verification).
+
+alignment:
+  namespace: "EcPairingsMiller"
+  solution_module: "Solution"
+  statements:
+    - source: "Theorem 1 (M1: Dedekind Domain W.CoordinateRing, Discrete Valuations ordAt, Finite Support, and Degree-Zero Principal Divisors — Silverman Ch. II–III, all characteristics)"
+      lean: "EcPairingsMiller.coordinateRing_isDedekindDomain_and_principal_deg_zero"
+      module: "EcPairingsMiller.M1_Divisors"
+      status: "proved"
+    - source: "Theorem 2 (M1: Exact Principal Divisor Group Law for Vertical, Line, and Chord-and-Tangent Functions — Silverman Ch. III / Washington §11.1)"
+      lean: "EcPairingsMiller.line_and_vertical_divisor_group_law"
+      module: "EcPairingsMiller.M1_Divisors"
+      status: "proved"
+    - source: "Theorem 3 (M2: Genuine Weil Reciprocity f(div g) = g(div f) Including Infinity via All-Characteristic Tame Symbols — Silverman Ex. 2.11 / Washington Thm. 11.4)"
+      lean: "EcPairingsMiller.weil_reciprocity"
+      module: "EcPairingsMiller.M2_WeilReciprocity"
+      status: "proved"
+    - source: "Theorem 4 (M3: Canonical Miller Function Principal Divisor Identity and Exact Additive Composition Law — Miller 2004 / Silverman Ch. XI)"
+      lean: "EcPairingsMiller.miller_function_divisor_existence"
+      module: "EcPairingsMiller.M3_WeilPairing"
+      status: "proved"
+    - source: "Theorem 5 (M3: Weil Pairing Shift-Independence, Bilinearity, Alternation, Skew-Symmetry, and n-th Root of Unity — Silverman Prop. III.8.1 / Washington §11.2)"
+      lean: "EcPairingsMiller.weil_pairing_well_defined_bilinear_alternating"
+      module: "EcPairingsMiller.M3_WeilPairing"
+      status: "proved"
+    - source: "Theorem 6 (M3: Full Non-Degeneracy of the Weil Pairing for char K ∤ n via All-Characteristic |E[n]| = n² and Galois Descent — Silverman Prop. III.8.1)"
+      lean: "EcPairingsMiller.weil_pairing_nondegenerate"
+      module: "EcPairingsMiller.M3_WeilPairing"
+      status: "proved"
+    - source: "Theorem 7 (M4: Exact Algebraic Equivalence Between Executable Binary millerLoopExec and Abstract evalAt (millerFun) — Miller 2004)"
+      lean: "EcPairingsMiller.executable_miller_loop_eq_divisor_function"
+      module: "EcPairingsMiller.M4_MillerAndAte"
+      status: "proved"
+    - source: "Theorem 8 (M4: Reduced Tate–Lichtenbaum Pairing Well-Definedness, Bilinearity, and Unshifted Formula — Frey–Rück 1994 / Silverman §XI.8 / Washington §11.3)"
+      lean: "EcPairingsMiller.tate_pairing_well_defined_and_bilinear"
+      module: "EcPairingsMiller.M4_MillerAndAte"
+      status: "proved"
+    - source: "Theorem 9 (M4: Signed Optimal-Ate Pairing Power Relation with Tate Pairing, Bilinearity on G₂ × G₁, and Non-Degeneracy Equivalence — Vercauteren 2010)"
+      lean: "EcPairingsMiller.optimal_ate_pairing_bilinear_and_tate_relation"
+      module: "EcPairingsMiller.M4_MillerAndAte"
+      status: "proved"
+    - source: "Theorem 10 (M5: Pure Kernel-Verified Concrete BLS12-381 Optimal-Ate Evaluation, Primality of p & r, Tower Irreducibility, |u|-Loop vs Negative-Seed Reconciliation, and Universal Field Transport)"
+      lean: "EcPairingsMiller.bls12381_concrete_optimal_ate_evaluation"
+      module: "EcPairingsMiller.M5_BLS12381Concrete"
+      status: "proved"

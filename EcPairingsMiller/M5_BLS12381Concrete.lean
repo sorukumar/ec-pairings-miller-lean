@@ -5,9 +5,9 @@ Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/L
 module
 
 public import EcPairingsMiller.Defs
-public import EcPairingsMiller.M5.PrimeCert
-public import EcPairingsMiller.M5.TowerField
-public import EcPairingsMiller.M5.TransportAndAte
+import EcPairingsMiller.M5.PrimeCert
+import EcPairingsMiller.M5.TowerField
+import EcPairingsMiller.M5.TransportAndAte
 
 /-!
 # Milestone M5: Concrete Kernel-Verified BLS12-381 `𝔽_{p¹²}` Optimal-Ate Evaluation
