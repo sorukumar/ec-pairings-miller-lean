@@ -22,7 +22,7 @@ project:
     Dedekind domain, `ordAt` defines discrete valuations at all affine points
     and infinity with finite support, and over an algebraically closed field
     every nonzero rational function has degree-zero principal divisor and
-    trivial principal divisor iff constant;
+    trivial principal divisor implies constant;
     (2) `line_and_vertical_divisor_group_law`: proves exact principal divisors
     for `vertFun`, `lineFun`, and `chordTangentFun` over any field `K`.
     Milestone M2 (Theorem 3):
@@ -59,7 +59,7 @@ project:
     power identity `e_opt(Q, P)^c = e_Tate(Q, P)^m` for arbitrary nonzero signed
     loop length `u : ℤ` (covering negative-seed curves such as BLS12-381),
     bilinearity on `G₂ × G₁` when `gcd(c, r) = 1`, and non-degeneracy
-    equivalence `e_opt = 1 ↔ e_Tate = 1` when `gcd(m, r) = 1`.
+    equivalence `e_opt = 1 ↔ e_Tate = 1` when `gcd(c, r) = gcd(m, r) = 1`.
     Milestone M5 (Theorem 10):
     (10) `bls12381_concrete_optimal_ate_evaluation`: proves unconditionally
     inside Lean's kernel `Nat.Prime bls12381_p` (381-bit field modulus via
@@ -73,7 +73,8 @@ project:
     and accumulator `|u| • G₂`, exact Hayashida–Hayasaka–Teruya final
     exponentiation `e = f ^ bls12381_finalExp = towerEval α v w bls12381_pairing_vec`
     (`py_ecc` `|u|`-loop convention), exact reconciliation with negative-seed
-    `optimalAtePairing` at `u = -0xd201000000010000` (`e⁻¹ = towerEval α v (-w) bls12381_pairing_vec`),
+    `optimalAtePairing` at `u = -0xd201000000010000` (`e⁻¹ = towerEval α v (-w) bls12381_pairing_vec`,
+    matching the IETF CFRG `draft-irtf-cfrg-pairing-friendly-curves-11` Appendix B `BLS12_381` vector),
     non-triviality `e ≠ 1`, `e ^ r = 1`, and concrete bilinearity on
     `(G₂, 2 • G₁)` and `(2 • G₂, G₁)`. A companion module
     `EcPairingsMiller.ExecutableBLS12381` provides a computable `[Field Fp12Exec]`
@@ -339,7 +340,7 @@ automation:
         `#print axioms`, and paranoid multi-kernel Comparator.
       cost:
         wall_time: "~7 hours across five milestones (M1–M5), certificate engineering, audit, and packaging"
-        hardware: "12-core x86_64 Ubuntu server (128 GiB RAM, CPU-only)"
+        hardware: "6-core / 12-thread Intel Xeon W-2135 Ubuntu workstation (128 GB RAM, CPU-only)"
       prompting_notes: >-
         Developed under author direction against a frozen ten-theorem
         `Challenge.lean` specification with milestone-by-milestone mechanical
@@ -394,8 +395,8 @@ review:
   status: "agent-reviewed"
   notes: >-
     Verified locally under Lean 4.35.0 with `lake build --wfail` (0 errors,
-    0 warnings across all 32 modules including `Challenge`, `Solution`, and
-    `EcPairingsMiller.ExecutableBLS12381`), `#print axioms` on all ten compared
+    0 warnings across all 34 modules: 32 `EcPairingsMiller` modules including
+    `EcPairingsMiller.ExecutableBLS12381` plus `Challenge` and `Solution`), `#print axioms` on all ten compared
     declarations (strictly `[propext, Classical.choice, Quot.sound]`), live
     `#eval` execution of `millerLoopExec` and `^ bls12381_finalExp` on
     `Fp12Exec` matching `bls12381_miller_vec` and `bls12381_pairing_vec`,
