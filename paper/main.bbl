@@ -1,0 +1,56 @@
+\begin{thebibliography}{SKSW23}
+
+\bibitem[BLS03]{BarretoLynnScott2003}
+Paulo S. L.~M. Barreto, Ben Lynn, and Michael Scott.
+\newblock Constructing elliptic curves with prescribed embedding degrees.
+\newblock In {\em Security in Communication Networks (SCN 2002)}, volume 2576
+  of {\em Lecture Notes in Computer Science}, pages 257--267. Springer, 2003.
+
+\bibitem[FR94]{FreyRueck1994}
+Gerhard Frey and Hans-Georg R{\"u}ck.
+\newblock A remark concerning $m$-divisibility and the discrete logarithm in
+  the divisor class group of curves.
+\newblock {\em Mathematics of Computation}, 62(206):865--874, 1994.
+
+\bibitem[HHT20]{HayashidaHayasakaTeruya2020}
+Daiki Hayashida, Kenichiro Hayasaka, and Tadanori Teruya.
+\newblock Efficient final exponentiation via cyclotomic structure for pairings
+  over families of elliptic curves.
+\newblock IACR Cryptology ePrint Archive 2020/875, 2020.
+
+\bibitem[HSV06]{HessSmartVercauteren2006}
+Florian Hess, Nigel~P. Smart, and Frederik Vercauteren.
+\newblock The {E}ta pairing revisited.
+\newblock {\em IEEE Transactions on Information Theory}, 52(10):4595--4602,
+  2006.
+\newblock IACR Cryptology ePrint Archive 2006/110.
+
+\bibitem[Mil04]{Miller2004}
+Victor~S. Miller.
+\newblock The {W}eil pairing, and its efficient calculation.
+\newblock {\em Journal of Cryptology}, 17(4):235--261, 2004.
+
+\bibitem[Sil09]{Silverman2009}
+Joseph~H. Silverman.
+\newblock {\em The Arithmetic of Elliptic Curves}, volume 106 of {\em Graduate
+  Texts in Mathematics}.
+\newblock Springer, 2nd edition, 2009.
+
+\bibitem[SKSW23]{IETFPairingFriendlyCurves}
+Y.~Sakemi, T.~Kobayashi, T.~Saito, and R.~Wahby.
+\newblock Pairing-friendly curves.
+\newblock IETF CFRG Internet-Draft
+  \texttt{draft-irtf-cfrg-pairing-friendly-curves-11}, 2023.
+
+\bibitem[Ver10]{Vercauteren2010}
+Frederik Vercauteren.
+\newblock Optimal pairings.
+\newblock {\em IEEE Transactions on Information Theory}, 56(1):455--461, 2010.
+\newblock IACR Cryptology ePrint Archive 2008/096.
+
+\bibitem[Was08]{Washington2008}
+Lawrence~C. Washington.
+\newblock {\em Elliptic Curves: Number Theory and Cryptography}.
+\newblock Chapman \& Hall/CRC, 2nd edition, 2008.
+
+\end{thebibliography}

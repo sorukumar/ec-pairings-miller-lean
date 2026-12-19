@@ -87,52 +87,37 @@ project:
   license: "Apache-2.0"
 
 sources:
-  - title: "Complete Machine-Checked Elliptic Curve Pairings, Miller's Algorithm, and Concrete BLS12-381 Evaluation (Lean 4 formalization and original proof architecture)"
-    authors:
-      - "Saurabh Kumar"
-    type: "original-proof"
-    relationship: "other"
-    note: >-
-      Author ORCID: 0009-0004-7944-3492 (GitHub: sorukumar). End-to-end Lean 4
-      formalization of classical and modern pairing theory together with
-      original all-characteristic proof architecture and concrete kernel-checked
-      BLS12-381 certification: (i) all-characteristic tame-symbol Weil
-      reciprocity directly on Mathlib's 5-coefficient `WeierstrassCurve.Affine`
-      (Theorems 1–3); (ii) all-characteristic universal
-      `ℤ[a₁, a₂, a₃, a₄, a₆, r]` Bezout-discriminant pole-degree parallelogram
-      law proving `|E[n]| = n²` and full Weil pairing non-degeneracy including
-      char 2 and char 3 (Theorems 4–6); (iii) exact algebraic equivalence
-      between computable binary `millerLoopExec` and abstract `evalAt (millerFun)`,
-      and signed-integer Optimal-Ate theory covering negative-seed curves
-      (Theorems 7–9); and (iv) pure kernel-verified concrete BLS12-381
-      evaluation (unconditional primality of 381-bit `p` and 255-bit `r`,
-      balanced logarithmic-depth Miller and HHT final-exponentiation chains,
-      exact `|u|`-loop vs negative-seed `e` / `e⁻¹` reconciliation, functorial
-      transport across all fields carrying tower roots `(α, v, w)`, and live
-      `#eval` execution on computable `Fp12Exec`, Theorem 10).
-    author_endorsement: "participated"
-  - title: "The Weil Pairing, and Its Efficient Calculation"
-    authors:
-      - "Victor S. Miller"
-    id: "doi:10.1007/s00145-004-0315-8"
-    type: "paper"
-    location: "Journal of Cryptology 17(4), pp. 235–261 (2004)"
-    relationship: "other"
-    note: >-
-      Foundational algorithm and proof for canonical Miller functions and the
-      binary double-and-add Miller loop formalized in Theorems 4, 5, and 7.
-    author_endorsement: "not-contacted"
   - title: "The Arithmetic of Elliptic Curves"
     authors:
       - "Joseph H. Silverman"
     id: "doi:10.1007/978-0-387-09494-6"
     type: "book"
     location: "2nd ed., Graduate Texts in Mathematics 106, Springer (2009), Chapters II, III (§3.8), and XI (§11.4–11.8)"
-    relationship: "other"
+    relationship: "formalizes"
     note: >-
       Standard reference for divisors on smooth elliptic curves, Weil
       reciprocity, Weil pairing properties and non-degeneracy, Tate–Lichtenbaum
-      pairing, and Miller's algorithm formalized across Theorems 1–8.
+      pairing, and Miller's algorithm formalized across Theorems 1–6 and 8.
+      Proof-architecture contributions in this repository (Author ORCID:
+      0009-0004-7944-3492): all-characteristic tame-symbol Weil reciprocity
+      directly on Mathlib's 5-coefficient `WeierstrassCurve.Affine` (Theorems
+      1–3), and an explicit universal `ℤ[a₁, a₂, a₃, a₄, a₆, r]` Bezout-
+      discriminant pole-degree parallelogram law establishing `|E[n]| = n²` and
+      full Weil pairing non-degeneracy including characteristics 2 and 3
+      (Theorem 6).
+    author_endorsement: "not-contacted"
+  - title: "The Weil Pairing, and Its Efficient Calculation"
+    authors:
+      - "Victor S. Miller"
+    id: "doi:10.1007/s00145-004-0315-8"
+    type: "paper"
+    location: "Journal of Cryptology 17(4), pp. 235–261 (2004)"
+    relationship: "formalizes"
+    note: >-
+      Foundational algorithm and proof for canonical Miller functions and the
+      binary double-and-add Miller loop formalized in Theorems 4, 5, and 7
+      (establishing exact algebraic equivalence between computable
+      `millerLoopExec` and abstract `evalAt W Q (millerFun W n P)`).
     author_endorsement: "not-contacted"
   - title: "Elliptic Curves: Number Theory and Cryptography"
     authors:
@@ -140,11 +125,11 @@ sources:
     id: "isbn:978-1-4200-7146-7"
     type: "book"
     location: "2nd ed., Chapman & Hall/CRC (2008), Chapter 11 (§11.1–11.6)"
-    relationship: "other"
+    relationship: "formalizes"
     note: >-
       Standard cryptographic reference for Weil reciprocity, explicit divisor
       formulas for the Weil and reduced Tate–Lichtenbaum pairings, and Miller's
-      algorithm formalized in Theorems 2–8.
+      algorithm formalized across Theorems 2–8.
     author_endorsement: "not-contacted"
   - title: "A Remark Concerning m-Divisibility and the Discrete Logarithm in the Divisor Class Group of Curves"
     authors:
@@ -153,7 +138,7 @@ sources:
     id: "doi:10.1090/S0025-5718-1994-1218343-6"
     type: "paper"
     location: "Mathematics of Computation 62(206), pp. 865–874 (1994)"
-    relationship: "other"
+    relationship: "formalizes"
     note: >-
       Introduced the cryptographic Tate–Lichtenbaum pairing over finite fields
       formalized in Theorem 8.
@@ -164,11 +149,34 @@ sources:
     id: "doi:10.1109/TIT.2009.2034881"
     type: "paper"
     location: "IEEE Transactions on Information Theory 56(1), pp. 455–461 (2010); IACR ePrint 2008/096"
-    relationship: "other"
+    relationship: "adapts"
     note: >-
       Introduced Optimal-Ate pairings and the Frobenius power relation with the
-      reduced Tate pairing formalized for arbitrary signed loop length `u : ℤ`
-      in Theorem 9 and instantiated concretely on BLS12-381 in Theorem 10.
+      reduced Tate pairing; adapted and formalized in Theorem 9 for arbitrary
+      nonzero signed loop parameters `u : ℤ` (covering negative-seed curves
+      such as BLS12-381) and instantiated concretely on BLS12-381 in Theorem 10.
+    author_endorsement: "not-contacted"
+  - title: "Pairing-Friendly Curves"
+    authors:
+      - "Y. Sakemi"
+      - "T. Kobayashi"
+      - "T. Saito"
+      - "R. Wahby"
+    id: "https://datatracker.ietf.org/doc/html/draft-irtf-cfrg-pairing-friendly-curves-11"
+    type: "other"
+    location: "IETF CFRG Internet-Draft draft-irtf-cfrg-pairing-friendly-curves-11, Section 4.2.1 (BLS12-381 parameters and generators) and Appendix B (BLS12_381 pairing test vector)"
+    relationship: "formalizes"
+    note: >-
+      Specifies the BLS12-381 parameters (`p`, `r`, negative seed
+      `u = -0xd201000000010000`, canonical tower `𝔽_{p¹²}`, generators `G₁`
+      and `G₂`) and Appendix B pairing test vector certified purely in Lean's
+      kernel in Theorem 10. Original verification contributions in Theorem 10:
+      unconditional kernel-checked primality of 381-bit `p` and 255-bit `r`,
+      balanced logarithmic-depth `Chain` certificates (zero `native_decide`),
+      exact reconciliation of the `py_ecc` `|u|`-loop convention `e` with the
+      negative-seed IETF CFRG `optimalAtePairing` value `e⁻¹`, universal field
+      transport across all fields carrying tower roots `(α, v, w)`, and live
+      `#eval` execution on computable `Fp12Exec`.
     author_endorsement: "not-contacted"
   - title: "Efficient Final Exponentiation via Cyclotomic Structure for Pairings over Families of Elliptic Curves"
     authors:
@@ -178,11 +186,12 @@ sources:
     id: "https://eprint.iacr.org/2020/875"
     type: "paper"
     location: "IACR Cryptology ePrint Archive 2020/875 (2020)"
-    relationship: "other"
+    relationship: "background"
     note: >-
-      Provides the BLS12 final-exponentiation hard-part factorization used to
-      certify `f ^ bls12381_finalExp = towerEval α v w bls12381_pairing_vec`
-      inside the Lean kernel in Theorem 10 (`EcPairingsMiller/M5/FinalExpCert.lean`).
+      Provides the BLS12 final-exponentiation hard-part factorization used as a
+      proof-certificate decomposition inside `EcPairingsMiller/M5/FinalExpCert.lean`
+      to certify `f ^ bls12381_finalExp = towerEval α v w bls12381_pairing_vec`
+      in Theorem 10.
     author_endorsement: "not-contacted"
   - title: "The Eta Pairing Revisited"
     authors:
