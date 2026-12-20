@@ -7,8 +7,8 @@ project:
     Machine-checked Lean 4 (v4.35.0 + Mathlib) formalization proving ten
     theorems across five milestones (M1–M5) on elliptic curve divisors, Weil
     reciprocity, the Weil pairing, Miller's algorithm, the reduced
-    Tate–Lichtenbaum pairing, the Optimal-Ate pairing, and concrete
-    kernel-verified BLS12-381 pairing evaluation over Mathlib's general affine
+    Tate–Lichtenbaum pairing, the signed single-loop Ate pairing, and concrete
+    kernel-verified BLS12-381 Optimal-Ate pairing evaluation over Mathlib's general affine
     Weierstrass curves (`WeierstrassCurve.Affine`, `W.Δ ≠ 0`), providing
     machine-checked algebraic and computational foundations for pairing-based
     cryptographic libraries (blst, arkworks, gnark, py_ecc, Ethereum EIP-2537,
@@ -55,19 +55,26 @@ project:
     triviality on `n • R`, bilinearity in both arguments, `n`-th root of unity,
     and the unshifted formula `tatePairing W n q P Q = evalAt W Q (millerFun W n P)^((q-1)/n)`
     for the reduced Tate–Lichtenbaum pairing over finite fields (`8 < Nat.card W.Point`);
-    (9) `optimal_ate_pairing_bilinear_and_tate_relation`: proves the Optimal-Ate
-    power identity `e_opt(Q, P)^c = e_Tate(Q, P)^m` for arbitrary nonzero signed
-    loop length `u : ℤ` (covering negative-seed curves such as BLS12-381),
-    bilinearity on `G₂ × G₁` when `gcd(c, r) = 1`, and non-degeneracy
-    equivalence `e_opt = 1 ↔ e_Tate = 1` when `gcd(c, r) = gcd(m, r) = 1`.
+    (9) `optimal_ate_pairing_bilinear_and_tate_relation`: proves a signed
+    single-loop Ate power identity `e_opt(Q, P)^c = e_Tate(Q, P)^m` (single
+    signed Miller function `millerFunInt W u Q` followed by final
+    exponentiation, without quantifying over general multi-term Frobenius
+    combinations or loop-length optimality criteria) for arbitrary nonzero
+    signed loop length `u : ℤ` (covering single-loop negative-seed curves such
+    as BLS12-381), bilinearity on `G₂ × G₁` when `gcd(c, r) = 1`, and
+    non-degeneracy equivalence `e_opt = 1 ↔ e_Tate = 1` when
+    `gcd(c, r) = gcd(m, r) = 1`.
     Milestone M5 (Theorem 10):
     (10) `bls12381_concrete_optimal_ate_evaluation`: proves unconditionally
     inside Lean's kernel `Nat.Prime bls12381_p` (381-bit field modulus via
     136-step affine CM scalar-multiplication certificate and elementary
     `Nat.card E(ZMod q) ≤ 2q + 1`), `Nat.Prime bls12381_r` (255-bit subgroup
     order via Pocklington certificate), `bls12381_r ∣ bls12381_p ^ 12 - 1`,
-    existence and irreducibility of the canonical `𝔽_{p¹²} = 𝔽_p[α, v, w]`
-    tower, and universally for every field `K` carrying roots `(α, v, w)` of
+    existence of an `𝔽_p`-extension field containing roots `(α, v, w)` of
+    `α² + 1 = 0`, `v³ = 1 + α`, `w² = v` (with supporting irreducibility of the
+    three defining tower polynomials over `𝔽_p`, `𝔽_{p²}`, `𝔽_{p⁶}` proved
+    in `EcPairingsMiller/M5/TowerField.lean`), and universally for every field
+    `K` carrying roots `(α, v, w)` of
     `α² + 1 = 0`, `v³ = 1 + α`, `w² = v`: exact subgroup orders `r • G₁ = 0`
     and `r • G₂ = 0`, exact 63-bit Miller loop value `f = towerEval α v w bls12381_miller_vec`
     and accumulator `|u| • G₂`, exact Hayashida–Hayasaka–Teruya final
@@ -152,9 +159,12 @@ sources:
     relationship: "adapts"
     note: >-
       Introduced Optimal-Ate pairings and the Frobenius power relation with the
-      reduced Tate pairing; adapted and formalized in Theorem 9 for arbitrary
-      nonzero signed loop parameters `u : ℤ` (covering negative-seed curves
-      such as BLS12-381) and instantiated concretely on BLS12-381 in Theorem 10.
+      reduced Tate pairing; Theorem 9 adapts the single-loop Frobenius power
+      relation to a signed single-loop Ate construction (`millerFunInt W u Q`
+      followed by final exponentiation) for arbitrary nonzero `u : ℤ` without
+      quantifying over general multi-term Frobenius combinations or optimal
+      loop-length criteria, and Theorem 10 instantiates that single-loop
+      specialization concretely on BLS12-381 (`u = -0xd201000000010000`).
     author_endorsement: "not-contacted"
   - title: "Pairing-Friendly Curves"
     authors:
@@ -247,10 +257,13 @@ status:
     non-degeneracy via `|E[n]| = n²` and Galois descent (M3, Theorems 4–6);
     exact equivalence of computable `millerLoopExec` with abstract `millerFun`,
     reduced Tate–Lichtenbaum pairing well-definedness and bilinearity, and
-    signed Optimal-Ate pairing theory (M4, Theorems 7–9); and concrete
-    kernel-verified BLS12-381 optimal-Ate evaluation including unconditional
-    primality of both 381-bit `p` and 255-bit `r`, canonical `𝔽_{p¹²}` tower
-    irreducibility, exact `|u|`-loop and negative-seed pairing outputs,
+    signed single-loop Ate pairing theory (M4, Theorems 7–9; single signed Miller
+    function `millerFunInt W u Q` followed by final exponentiation, covering
+    the concrete BLS12-381 Optimal-Ate loop); and concrete kernel-verified
+    BLS12-381 Optimal-Ate evaluation including unconditional primality of both
+    381-bit `p` and 255-bit `r`, tower-root field existence (with supporting
+    irreducibility proved in `M5/TowerField.lean`), exact `|u|`-loop and
+    negative-seed pairing outputs,
     non-triviality, order-`r`, bilinearity, and functorial transport across all
     fields carrying tower roots `(α, v, w)` (M5, Theorem 10), accompanied by a
     computable `[Field Fp12Exec]` module enabling live `#eval` execution.
@@ -452,11 +465,11 @@ alignment:
       lean: "EcPairingsMiller.tate_pairing_well_defined_and_bilinear"
       module: "EcPairingsMiller.M4_MillerAndAte"
       status: "proved"
-    - source: "Theorem 9 (M4: Signed Optimal-Ate Pairing Power Relation with Tate Pairing, Bilinearity on G₂ × G₁, and Non-Degeneracy Equivalence — Vercauteren 2010)"
+    - source: "Theorem 9 (M4: Signed Single-Loop Ate Pairing Power Relation with Tate Pairing, Bilinearity on G₂ × G₁, and Non-Degeneracy Equivalence — adapts Vercauteren 2010 single-loop relation)"
       lean: "EcPairingsMiller.optimal_ate_pairing_bilinear_and_tate_relation"
       module: "EcPairingsMiller.M4_MillerAndAte"
       status: "proved"
-    - source: "Theorem 10 (M5: Pure Kernel-Verified Concrete BLS12-381 Optimal-Ate Evaluation, Primality of p & r, Tower Irreducibility, |u|-Loop vs Negative-Seed Reconciliation, and Universal Field Transport)"
+    - source: "Theorem 10 (M5: Pure Kernel-Verified Concrete BLS12-381 Optimal-Ate Evaluation, Primality of p & r, Tower-Root Field Existence [supporting irreducibility in M5/TowerField.lean], |u|-Loop vs Negative-Seed Reconciliation, and Universal Field Transport)"
       lean: "EcPairingsMiller.bls12381_concrete_optimal_ate_evaluation"
       module: "EcPairingsMiller.M5_BLS12381Concrete"
       status: "proved"
