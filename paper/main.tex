@@ -15,6 +15,10 @@
 \usepackage{enumitem}
 \usepackage{xcolor}
 \usepackage{xurl}
+\usepackage[ruled,vlined,linesnumbered]{algorithm2e}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,shapes.geometric,fit}
 \usepackage[colorlinks=true,linkcolor=blue!60!black,citecolor=green!45!black,urlcolor=blue!65!black]{hyperref}
 \usepackage[nameinlink,capitalize]{cleveref}
 \ifanonymous\else
@@ -33,17 +37,21 @@
   }
 \fi
 
+% Decoupled counters so main theorems are numbered sequentially starting at Theorem 1.
 \newtheorem{theorem}{Theorem}
-\newtheorem{proposition}[theorem]{Proposition}
-\newtheorem{lemma}[theorem]{Lemma}
-\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{lemma}{Lemma}[section]
+\newtheorem{proposition}[lemma]{Proposition}
+\newtheorem{corollary}[lemma]{Corollary}
 \theoremstyle{definition}
-\newtheorem{definition}[theorem]{Definition}
+\newtheorem{definition}{Definition}[section]
 \theoremstyle{remark}
-\newtheorem{remark}[theorem]{Remark}
+\newtheorem{remark}[lemma]{Remark}
 
-\newcommand{\leanref}[1]{{\ttfamily\small\nolinkurl{#1}}}
-\newcommand{\leanmod}[1]{{\ttfamily\small\nolinkurl{#1}}}
+% Safe monospace helpers (avoid \nolinkurl inside italic environments).
+\newcommand{\code}[1]{{\normalfont\ttfamily\small #1}}
+\newcommand{\leanref}[1]{{\normalfont\ttfamily\footnotesize #1}}
+\newcommand{\leanmod}[1]{{\normalfont\ttfamily\footnotesize #1}}
+
 \newcommand{\F}{\mathbb{F}}
 \newcommand{\Z}{\mathbb{Z}}
 \newcommand{\N}{\mathbb{N}}
@@ -52,11 +60,21 @@
 \newcommand{\supp}{\operatorname{supp}}
 \newcommand{\Nm}{\operatorname{Nm}}
 \newcommand{\charK}{\operatorname{char}}
-\newcommand{\evalAt}{\operatorname{evalAt}}
+\newcommand{\lc}{\operatorname{lc}}
+\newcommand{\lcInf}{\operatorname{lc}_\infty}
+\newcommand{\evalAt}{\operatorname{eval}}
 \newcommand{\evalDiv}{\operatorname{evalDiv}}
 \newcommand{\tameProd}{\operatorname{tameProd}}
+\newcommand{\poleDeg}{\operatorname{poleDeg}}
 \newcommand{\eopt}{e_{\mathrm{opt}}}
 \newcommand{\towerEval}{\operatorname{towerEval}}
+\newcommand{\negY}{\operatorname{negY}}
+\newcommand{\mult}{\operatorname{mult}}
+\newcommand{\rootMult}{\operatorname{rootMult}}
+\newcommand{\G}{\mathbb{G}}
+\newcommand{\cO}{\mathcal{O}}
+\newcommand{\cL}{\mathcal{L}}
+\newcommand{\fm}{\mathfrak{m}}
 
 \title{Complete Machine-Checked Elliptic Curve Pairings,\\Miller's Algorithm, and Concrete \texttt{BLS12-381} Evaluation}
 
@@ -75,102 +93,339 @@
 \maketitle
 
 \begin{abstract}
-Bilinear pairings on elliptic curves---the Weil, Tate--Lichtenbaum, and Optimal-Ate pairings evaluated via Miller's algorithm---underpin BLS aggregate signatures (Ethereum EIP-2537), zk-SNARKs (Groth16, PLONK, KZG), identity-based encryption, and threshold cryptography. We present a complete Lean~4 (\texttt{v4.35.0} + Mathlib) formalization (18,270 lines across 34 modules, zero \texttt{sorry}, zero \texttt{native\_decide}, standard axioms only) proving ten theorems directly on Mathlib's general 5-coefficient affine Weierstrass model $W$ ($W.\Delta \neq 0$).
+Bilinear pairings on elliptic curves---the Weil, Tate--Lichtenbaum, and Optimal-Ate pairings evaluated via Miller's algorithm---underpin BLS aggregate signatures, KZG polynomial commitments, Groth16 zk-SNARKs, and Ethereum consensus (EIP-2537) over the 381-bit pairing-friendly curve \texttt{BLS12-381}. We present a self-contained algebraic development and complete Lean~4 formalization (18,270 lines across 34 modules, zero \code{sorry}, zero {\normalfont\ttfamily\scriptsize native\_decide}, standard axioms only) establishing ten theorems directly on the general five-coefficient affine Weierstrass model $W : y^2 + a_1 xy + a_3 y = x^3 + a_2 x^2 + a_4 x + a_6$ ($W.\Delta \neq 0$) without restricting the characteristic of the base field.
 
-Across all characteristics (including $\charK K = 2, 3$), we prove the Dedekind domain structure of $W.\mathrm{CoordinateRing}$, discrete valuations at $K$-rational points and infinity (restricting ordinary divisors to $K$-rational points over general $K$, and matching full divisors over algebraically closed $K$), degree-zero principal divisors, line/vertical divisor group laws, genuine Weil reciprocity $f(\divop g) = g(\divop f)$ for nonzero functions with disjoint principal divisor supports via a global tame-symbol product formula, canonical Miller functions, and full Weil pairing bilinearity, alternation, and non-degeneracy (via a universal $\Z[a_1, a_2, a_3, a_4, a_6, r]$ B{\'e}zout-discriminant parallelogram law proving $|E[n]| = n^2$ and Galois descent). Over finite fields, we prove exact equivalence of the computable binary loop \texttt{millerLoopExec} and abstract evaluation, bilinearity of the reduced Tate--Lichtenbaum pairing, and the signed single-loop Ate power identity for arbitrary nonzero $u \in \Z$. Finally, balanced logarithmic-depth certificate chains verify concrete \texttt{BLS12-381} Optimal-Ate pairing evaluation inside Lean's kernel: unconditional primality of 381-bit $p$ and 255-bit $r$, existence of an $\F_p$-extension containing the $\F_{p^{12}}$ tower roots (with supporting irreducibility of all three tower polynomials established in \leanmod{M5/TowerField.lean}), exact 63-bit Miller loop and final exponentiation reconciling \texttt{py\_ecc} ($e$) and negative-seed IETF CFRG ($e^{-1}$), universal transport, and live \texttt{\#eval} execution.
+Across all characteristics (including $\charK K = 2, 3$), we prove the Dedekind domain structure of the coordinate ring $R = K[X, Y]/(W)$, discrete valuations at $K$-rational points and infinity, degree-zero principal divisors over algebraically closed fields, line and vertical divisor group laws, Weil reciprocity for functions with disjoint divisor supports via a global tame-symbol product formula, canonical Miller functions, and full Weil pairing bilinearity, alternation, and non-degeneracy via an explicit universal $\Z[a_1, a_2, a_3, a_4, a_6, r]$ B{\'e}zout-discriminant parallelogram law establishing $|E[n]| = n^2$ and Galois descent. Over finite fields, we prove exact algebraic equivalence between the computable binary Miller loop and abstract divisor evaluation, bilinearity of the reduced Tate--Lichtenbaum pairing, and the signed single-loop Ate power identity for arbitrary nonzero $u \in \Z$. Finally, balanced logarithmic-depth binary certificate trees verify concrete \texttt{BLS12-381} evaluation purely inside Lean's kernel: unconditional primality of 381-bit $p$ (via Hasse-free CM-ECPP) and 255-bit $r$ (via Pocklington), $\F_{p^{12}}$ tower irreducibility and existence, the 63-doubling Miller loop and Hayashida--Hayasaka--Teruya final exponentiation reconciling \texttt{py\_ecc} ($e$) and negative-seed IETF CFRG ($e^{-1}$) conventions, universal functorial transport, and live executable evaluation.
 \end{abstract}
 
-\noindent\textbf{Keywords:} Elliptic curve pairings, Miller's algorithm, Weil reciprocity, Weil pairing, Tate--Lichtenbaum pairing, Optimal-Ate pairing, \texttt{BLS12-381}, pairing-based cryptography, Lean~4, formal verification.\\
+\noindent\textbf{Keywords:} Elliptic curve pairings, Miller's algorithm, Weil reciprocity, Weil pairing, Tate--Lichtenbaum pairing, Optimal-Ate pairing, \texttt{BLS12-381}, formal verification, Lean~4.\\
 \textbf{MSC 2020:} 94A60, 11G20, 14H52, 68V20, 11Y16.
 
+% =========================================================================
 \section{Introduction}
 \label{sec:intro}
+% =========================================================================
 
-Pairing-based cryptography relies on bilinear, non-degenerate maps $e : G_2 \times G_1 \to \mu_r \subset \F_{p^k}^\times$ constructed from rational functions on elliptic curves \cite{Miller2004,FreyRueck1994,HessSmartVercauteren2006,Vercauteren2010}. Production libraries such as \texttt{blst}, \texttt{arkworks}, \texttt{gnark}, and \texttt{py\_ecc} secure Ethereum consensus (EIP-2537), Zcash, Filecoin, and modern zk-SNARK systems over the 381-bit Barreto--Lynn--Scott curve \texttt{BLS12-381} \cite{BarretoLynnScott2003,IETFPairingFriendlyCurves}. Here we integrate abstract algebraic geometry (divisors, valuations, Weil reciprocity, and torsion group structure across all characteristics) directly with computable binary Miller loops and pure kernel-verified 381-bit pairing evaluation over $\F_{p^{12}}$ atop Mathlib's \texttt{WeierstrassCurve} library.
+Bilinear, non-degenerate pairings $e : \G_2 \times \G_1 \to \mu_r \subset \F_{p^k}^\times$ constructed from rational functions on elliptic curves \cite{Miller2004,FreyRueck1994,HessSmartVercauteren2006,Vercauteren2010} form the algebraic backbone of modern deployed cryptography, including short aggregate signatures \cite{BonehLynnShacham04}, polynomial commitment schemes \cite{KateZaveruchaGoldberg10}, and succinct non-interactive arguments \cite{Groth16}. In production infrastructure---Ethereum consensus (EIP-2537), Zcash, Filecoin, and libraries such as \code{blst}, \code{arkworks}, \code{gnark}, and \code{py\_ecc}---these protocols are instantiated primarily over the 381-bit Barreto--Lynn--Scott curve \texttt{BLS12-381} \cite{BarretoLynnScott2003,IETFPairingFriendlyCurves}.
 
-We build this stack end-to-end in Lean~4 (\texttt{v4.35.0} + Mathlib) with ten theorems organized in five layers, working throughout on Mathlib's general 5-coefficient affine Weierstrass equation without assuming $\charK K \neq 2, 3$ and relying strictly on standard axioms (\texttt{propext}, \texttt{Classical.choice}, \texttt{Quot.sound}) with zero \texttt{sorry} and zero \texttt{native\_decide}:
+Despite this centrality, formal verification of pairing-based cryptography has remained fragmented across two largely disconnected regimes. On the protocol and implementation side, verification frameworks either axiomatize bilinear groups abstractly \cite{BartheGHZ11} or verify low-level prime-field and curve arithmetic against functional specifications \cite{ErbsenPGSC19,GaloisBLST20,HvassAranhaSpitters23,KuepperEG+23,AUCOBRAAUCurves} without deriving bilinearity, non-degeneracy, or Miller's algorithm from algebraic geometry. Conversely, on the mechanized algebraic-geometry side, existing libraries formalize the Weierstrass group law and Picard group \cite{BartziaStrub14,Bartzia17,AngdinataXu23} but stop short of Weil reciprocity, pairings, and concrete cryptographic curves.
+
+Bridging this gap end-to-end inside a foundational proof assistant exposes three genuine mathematical and proof-engineering obstacles:
+\begin{enumerate}[leftmargin=*,itemsep=3pt]
+  \item \textbf{Characteristic-uniform five-coefficient geometry.} Textbook treatments of elliptic-curve pairings \cite{Silverman2009,Washington2008,Costello12} typically restrict to short Weierstrass models ($\charK K \neq 2, 3$) or invoke projective charts, intersection theory, and separability theorems unavailable in elementary form. Working directly on Mathlib's general five-coefficient affine Weierstrass ring $R = K[X, Y]/(W(X, Y))$ across \emph{all} characteristics requires an affine+infinity formulation of Weil reciprocity (handling ramified 2-torsion fibers even in characteristic $2$) and a division-free proof of $|E[n]| = n^2$ when $\charK K \nmid n$.
+  \item \textbf{Connecting abstract divisors to executable loops and real-world conventions.} Proving that an executable binary double-and-add Miller loop computes the abstract divisor-defined function $f_{n, P}(Q)$ requires exact leading-coefficient normalization at infinity, pole avoidance across intermediate multiples, and careful reconciliation of sign conventions: production libraries such as \code{py\_ecc} run a positive-length $|u|$-loop producing $e$, whereas the formal Optimal-Ate definition at negative seed $u = -\text{0xd201000000010000}$ and the IETF CFRG test vector \cite[App.~B]{IETFPairingFriendlyCurves} yield $e^{-1}$.
+  \item \textbf{Pure kernel verification at 381-bit scale without {\normalfont\ttfamily\scriptsize native\_decide}.} Directly executing 381-bit $\F_{p^{12}}$ arithmetic and primality proofs inside Lean~4's kernel causes call-by-name thunk blowup linear in trace length, tempting formalizations to rely on {\normalfont\ttfamily\scriptsize native\_decide} (which extends the trusted computing base to the entire compiler). Keeping the trust base strictly to Lean's three standard axioms requires logarithmic-depth verification certificates and inversion-free arithmetic traces.
+\end{enumerate}
+
+\paragraph{Contributions.}
+We develop a self-contained algebraic proof stack and accompanying Lean~4 (\code{v4.35.0} + Mathlib) formalization unifying all five layers from smooth affine Weierstrass coordinate rings to concrete kernel-verified \texttt{BLS12-381} evaluation:
 \begin{itemize}[leftmargin=*,itemsep=3pt]
-  \item \textbf{Divisor theory (\Cref{thm:dedekind,thm:line-divisors}):} Dedekind domain structure of $W.\mathrm{CoordinateRing}$, discrete valuations $\ord_P$ at each $K$-rational point (including infinity) with finite support (so $\divop(f)$ restricts the ordinary principal divisor to $K$-rational points, agreeing with it when $K$ is algebraically closed), degree-zero principal divisors and trivial-divisor constancy over algebraically closed fields, and exact principal divisors for vertical, line, and chord-and-tangent functions across all characteristics.
-  \item \textbf{All-characteristic Weil reciprocity (\Cref{thm:weil-reciprocity}):} Genuine Weil reciprocity $f(\divop g) = g(\divop f)$ for all nonzero rational functions $f, g$ with disjoint principal divisor supports (including evaluation at infinity $0 = \infty$), proved directly on the affine coordinate ring via a global tame-symbol product formula $\prod_{P \in W} [f, g]_P = 1$, general-characteristic negation involution, exact fiber-norm multiplicity, and Steinberg subtraction reduction.
-  \item \textbf{Canonical Miller functions and full Weil pairing theory (\Cref{thm:miller-fun,thm:weil-basic,thm:weil-nondeg}):} Exact principal divisors and exact additive composition law $f_{a+b, P} = f_{a, P} f_{b, P} g_{aP, bP}$ for canonical Miller functions; shift-independence, bilinearity, alternation, skew-symmetry, nonvanishing, and $n$-th root of unity property of the Weil pairing; and full non-degeneracy ($\charK K \nmid n$) in all characteristics via formal-group expansion $\bmod\,\mathfrak{m}_0^2$, an explicit universal $\Z[a_1, a_2, a_3, a_4, a_6, r]$ B{\'e}zout-discriminant identity establishing the global pole-degree parallelogram law and $|E[n]| = n^2$, Galois descent, and Abel--Jacobi on $W.\mathrm{Point}$.
-  \item \textbf{Executable Miller loop, Tate--Lichtenbaum, and signed single-loop Ate pairings (\Cref{thm:miller-exec,thm:tate,thm:optimal-ate}):} Exact algebraic equivalence between the computable binary double-and-add loop \leanref{millerLoopExec} and abstract evaluation $\evalAt(Q, f_{n,P})$; shift-independence, triviality on $nE(K)$, bilinearity, and the unshifted formula for the reduced Tate--Lichtenbaum pairing over finite fields ($8 < |W(K)|$); and the signed single-loop Ate Frobenius power relation $\eopt(Q, P)^c = \langle Q, P \rangle_r^m$ (a single signed Miller function followed by final exponentiation, without quantifying over general multi-term Frobenius combinations or optimal loop-length criteria) for arbitrary nonzero $u \in \Z$ (covering single-loop negative-seed specializations such as \texttt{BLS12-381}), with bilinearity and non-degeneracy equivalence on $G_2 \times G_1$.
-  \item \textbf{Pure kernel-verified \texttt{BLS12-381} evaluation and live \texttt{\#eval} (\Cref{thm:bls12381}):} Logarithmic-depth balanced binary \leanref{Chain} certificates proving unconditionally inside Lean's kernel: primality of 381-bit $p$ and 255-bit $r$, $r \mid p^{12} - 1$, existence of an $\F_p$-extension containing the $\F_p \subset \F_{p^2} \subset \F_{p^6} \subset \F_{p^{12}}$ tower roots (with supporting irreducibility proved in \leanmod{M5/TowerField.lean}), exact 63-bit Miller loop and Hayashida--Hayasaka--Teruya \cite{HayashidaHayasakaTeruya2020} final exponentiation, exact reconciliation of the positive-$|u|$ \texttt{py\_ecc} convention $e$ with the negative-seed IETF CFRG \cite{IETFPairingFriendlyCurves} \texttt{optimalAtePairing} value $e^{-1}$, concrete non-triviality $e \neq 1$, $e^r = 1$, concrete bilinearity on $(G_2, 2G_1)$ and $(2G_2, G_1)$, and universal functorial transport to every field $K$ carrying tower roots $(\alpha, v, w)$, paired with a computable \leanref{Fp12Exec} tower executing \leanref{millerLoopExec} and final exponentiation live via \texttt{\#eval}.
+  \item \textbf{All-characteristic divisor theory (\Cref{thm:dedekind,thm:line-divisors}).} We prove that $R = K[X, Y]/(W)$ is a Dedekind domain over an arbitrary field $K$ (including $\charK K = 2, 3$) via local DVR verification over $\overline{K}$ and integral-closedness descent by norm clearing, establish discrete valuations at $K$-rational points and infinity with finite support, prove degree-zero principal divisors and constancy over algebraically closed fields, and derive exact line, vertical, and chord-and-tangent divisors uniformly across all characteristics.
+  \item \textbf{Global tame-symbol Weil reciprocity (\Cref{thm:weil-reciprocity}).} Avoiding projective charts and characteristic exclusions, we establish the global tame-symbol product formula $\prod_{P \in W(\overline{K})} [f, g]_P = 1$ (including $P = \infty$) via an explicit all-characteristic negation involution $\sigma(Y) = -Y - a_1 X - a_3$, exact fiber-multiplicity counting (distinguishing split and 2-torsion fibers), and Steinberg subtraction reduction, deducing Weil reciprocity $f(\divop g) = g(\divop f)$ for functions with disjoint divisor supports.
+  \item \textbf{Canonical Miller functions and all-characteristic Weil pairing non-degeneracy (\Cref{thm:miller-fun,thm:weil-basic,thm:weil-nondeg}).} We prove the exact additive composition law $f_{a+b, P} = f_{a, P} f_{b, P} g_{aP, bP}$ via leading-coefficient normalization at infinity, derive Weil pairing shift-independence, bilinearity, skew-symmetry, and alternation (directly from the global tame-symbol formula without disjointness), and prove full non-degeneracy ($\charK K \nmid n$) in all characteristics. Our proof of $|E[n]| = n^2$ relies on an explicit universal polynomial B{\'e}zout-discriminant identity $U(r)\Psi_2^2(r) + V(r)\Phi_2(r) = \Delta$ in $\Z[a_1, a_2, a_3, a_4, a_6, r]$ yielding a local and global pole-degree parallelogram law, combined with Artin's fixed-field theorem and a subfield-tower degree squeeze for Galois descent.
+  \item \textbf{Executable Miller loop, Tate--Lichtenbaum, and signed single-loop Ate pairings (\Cref{thm:miller-exec,thm:tate,thm:optimal-ate}).} We prove exact agreement of the computable binary double-and-add Miller loop with abstract evaluation $\evalAt_Q(f_{n, P})$, establish shift-independence, bilinearity, and the unshifted formula for the reduced Tate--Lichtenbaum pairing over finite fields ($8 < |W(K)|$), and prove the signed single-loop Ate power identity $\eopt(Q, P)^c = \langle Q, P \rangle_r^m$ for arbitrary nonzero $u \in \Z$, together with bilinearity and non-degeneracy equivalence on $\G_2 \times \G_1$.
+  \item \textbf{Pure kernel-verified \texttt{BLS12-381} evaluation and live execution (\Cref{thm:bls12381}).} Using balanced binary \code{Chain} certificates ($O(\log N)$ reduction depth, zero {\normalfont\ttfamily\scriptsize native\_decide}), we verify unconditionally inside the kernel: primality of 255-bit $r$ (Pocklington) and 381-bit $p$ (Hasse-free CM-ECPP using the elementary bound $|E(\F_q)| \le 2q + 1$), irreducibility and existence of the canonical $\F_p \subset \F_{p^2} \subset \F_{p^6} \subset \F_{p^{12}}$ tower, cleared-denominator 63-doubling Miller loop evaluation (obtaining $\pi(G_2) = -|u| G_2$ and $r G_2 = 0$ with zero extra curve operations), inversion-free Hayashida--Hayasaka--Teruya final exponentiation \cite{HayashidaHayasakaTeruya2020}, exact reconciliation of \code{py\_ecc} ($e$) and negative-seed IETF CFRG ($e^{-1}$), concrete bilinearity on $(G_2, 2G_1)$ and $(2G_2, G_1)$, and universal functorial transport to every $\F_p$-extension field carrying tower roots $(\alpha, v, w)$, complemented by a computable \code{Fp12Exec} field executing the Miller loop and final exponentiation live via \code{\#eval}.
 \end{itemize}
 
-\section{Comparison with Prior Art and Provenance}
-\label{sec:prior-art}
+\paragraph{Organization.}
+\Cref{sec:related} situates this work within both the cryptographic pairing and formal-verification literatures. \Cref{sec:prelim} establishes notation, definitions, and the executable binary Miller loop (\Cref{alg:miller}). \Cref{sec:m1} proves \Cref{thm:dedekind,thm:line-divisors}; \Cref{sec:m2} proves Weil reciprocity (\Cref{thm:weil-reciprocity}); \Cref{sec:m3} develops Miller functions and Weil pairing bilinearity and non-degeneracy (\Cref{thm:miller-fun,thm:weil-basic,thm:weil-nondeg}); \Cref{sec:m4} connects the executable loop, Tate pairing, and signed single-loop Ate pairing (\Cref{thm:miller-exec,thm:tate,thm:optimal-ate}); and \Cref{sec:m5} details the pure kernel-verified \texttt{BLS12-381} certificates (\Cref{thm:bls12381}). \Cref{sec:verification} summarizes the Lean~4 architecture, scope boundaries, and AI disclosure. \Cref{app:bls-vectors} records all exact hexadecimal parameters and certified pairing vectors.
 
-This work formalizes classical and cryptographic elliptic-curve pairing theory from \cite{Silverman2009,Miller2004,Washington2008,FreyRueck1994,Vercauteren2010,IETFPairingFriendlyCurves}, while introducing original all-characteristic proof architecture (tame-symbol reciprocity on 5-coefficient affine Weierstrass rings and universal B{\'e}zout-discriminant $|E[n]| = n^2$) and pure kernel-verified 381-bit certificate engineering (\Cref{tab:prior-art}).
+% =========================================================================
+\section{Background and Related Work}
+\label{sec:related}
+% =========================================================================
+
+\paragraph{Elliptic-curve pairing theory and \texttt{BLS12-381}.}
+The mathematical theory of divisors, Weil reciprocity, and the Weil pairing on elliptic curves is classical \cite{Silverman2009,Washington2008}. Miller \cite{Miller2004} introduced the binary double-and-add algorithm evaluating canonical rational functions $f_{n, P}$, turning pairings into efficient cryptographic primitives. Frey and R{\"u}ck \cite{FreyRueck1994} formulated the reduced Tate--Lichtenbaum pairing over finite fields, and Hess, Smart, and Vercauteren \cite{HessSmartVercauteren2006} followed by Vercauteren \cite{Vercauteren2010} introduced Eta, Ate, and Optimal-Ate pairings that shorten the Miller loop to a fraction of $\log_2 r$ using the Frobenius endomorphism. Barreto, Lynn, and Scott \cite{BarretoLynnScott2003} defined the BLS family of pairing-friendly curves; the concrete 381-bit instantiation \texttt{BLS12-381}, its canonical tower $\F_{p^{12}}$, generators $(G_1, G_2)$, and test vectors are specified in the IETF CFRG draft \cite{IETFPairingFriendlyCurves}, while Hayashida, Hayasaka, and Teruya \cite{HayashidaHayasakaTeruya2020} gave the compact cyclotomic final-exponentiation schedule used in modern implementations.
+
+\paragraph{Formal verification of elliptic curves, primality, and pairing-friendly cryptography.}
+In interactive theorem provers, Bartzia and Strub \cite{BartziaStrub14} (and Bartzia \cite{Bartzia17}) formalized Weierstrass elliptic curves, function fields, divisors, and the Picard group isomorphism in Coq, laying algebraic foundations without formalizing Weil reciprocity or pairings. In Lean~4 \cite{deMouraUllrich21} and Mathlib \cite{mathlib20}, Angdinata and Xu \cite{AngdinataXu23} gave an elementary, characteristic-uniform formal proof of the group law on five-coefficient affine Weierstrass curves via ideal arithmetic in $W.\mathrm{CoordinateRing}$; our development builds directly atop Mathlib's \code{WeierstrassCurve.Affine} API from \cite{AngdinataXu23}.
+
+On the cryptographic verification side, machine-checked primality proving with elliptic curves dates to Th{\'e}ry and Hanrot \cite{TheryHanrot07} in Coq (implementing Atkin--Morain ECPP \cite{AtkinMorain93} alongside Pocklington certificates \cite{Pocklington14}). Verified cryptographic arithmetic frameworks---including Fiat-Crypto \cite{ErbsenPGSC19}, HACL* \cite{ZinzindohoueBPB17}, Jasmin \cite{AlmeidaBBB+17}, CryptOpt \cite{KuepperEG+23}, and Hvass, Aranha, and Spitters \cite{HvassAranhaSpitters23}---synthesize or prove functional correctness and side-channel safety of prime-field and scalar-multiplication routines, including \texttt{BLS12-381} prime-field arithmetic. Industrial SAW/Cryptol efforts such as Galois's \code{BLST-Verification} \cite{GaloisBLST20} verify C/assembly routines of \code{blst} against Cryptol specifications, ACL2 formalizations \cite{CoglioMcCarthySmith23} specify prime-field and elliptic-curve ZK circuit gadgets, and the active Rocq/Coq \code{AUCurves} framework \cite{AUCOBRAAUCurves} targets verified Rust/Jasmin code synthesis for pairing-friendly curve operations. Meanwhile, proof-oriented cryptographic security tools such as EasyCrypt \cite{BartheGHZ11} model pairing-based protocols over abstract axiomatized bilinear groups.
+
+\Cref{tab:related} contrasts these complementary lines of work with our stack, which integrates characteristic-uniform algebraic geometry (divisors, tame-symbol Weil reciprocity, and torsion non-degeneracy), executable Miller loops, Tate/Ate theory, and pure kernel-checked concrete \texttt{BLS12-381} evaluation inside a single foundational proof assistant. \Cref{fig:arch} illustrates our five-layer dependency architecture and logarithmic-depth certificate design.
 
 \begin{table}[t]
   \centering
   \footnotesize
-  \setlength{\tabcolsep}{3.5pt}
+  \setlength{\tabcolsep}{4pt}
   \newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
-  \begin{tabular}{@{}L{2.8cm}L{2.25cm}L{3.9cm}L{4.25cm}L{1.75cm}@{}}
+  \begin{tabular}{@{}L{2.9cm}L{2.25cm}L{3.65cm}L{3.45cm}L{2.85cm}@{}}
     \toprule
-    \textbf{Source / Standard} & \textbf{Relation} & \textbf{Scope in Literature} & \textbf{Formalization \& Proof Contributions Here} & \textbf{Thms.} \\
+    \textbf{Work / System} & \textbf{Tool} & \textbf{Algebraic Geometry / Pairings} & \textbf{Concrete \texttt{BLS12-381} / Primality} & \textbf{Primary Focus} \\
     \midrule
-    Silverman \cite{Silverman2009}; Washington \cite{Washington2008} & Formalizes & Divisors, Weil reciprocity, Weil \& Tate pairings (often short Weierstrass / $\charK \neq 2, 3$) & All-characteristic 5-coeff.\ Dedekind/tame-symbol reciprocity; universal $\Z[a_1,\dots,a_6,r]$ B{\'e}zout-discriminant $|E[n]| = n^2$ & \ref{thm:dedekind}--\ref{thm:tate} \\
-    Miller \cite{Miller2004} & Formalizes & Canonical Miller functions, binary double-and-add loop & Exact additive law $f_{a+b,P} = f_{a,P}f_{b,P}g_{aP,bP}$; exact equivalence of computable \leanref{millerLoopExec} and $\evalAt$ & \ref{thm:miller-fun}, \ref{thm:weil-basic}, \ref{thm:miller-exec} \\
-    Frey--R{\"u}ck \cite{FreyRueck1994} & Formalizes & Reduced Tate--Lichtenbaum pairing over $\F_q$ & Shift-independence, triviality on $nE(K)$, bilinearity, unshifted formula ($8 < |W(K)|$) & \ref{thm:tate} \\
-    Vercauteren \cite{Vercauteren2010} (cf.\ \cite{HessSmartVercauteren2006}) & Adapts & Optimal-Ate Frobenius power relation with Tate pairing & Signed single-loop Ate relation for arbitrary nonzero $u \in \Z$ (specialized to single-loop \texttt{BLS12-381}); bilinearity \& non-degeneracy equivalence & \ref{thm:optimal-ate}, \ref{thm:bls12381} \\
-    IETF CFRG \cite{IETFPairingFriendlyCurves}; HHT \cite{HayashidaHayasakaTeruya2020}; BLS \cite{BarretoLynnScott2003} & Formalizes / Background & \texttt{BLS12-381} parameters, Appendix~B vector, cyclotomic final exponentiation & Pure kernel-checked primality of 381-bit $p$ and 255-bit $r$, balanced \leanref{Chain} Miller/HHT certs (zero \texttt{native\_decide}), \texttt{py\_ecc} $e$ vs.\ CFRG $e^{-1}$ reconciliation, universal transport, live \texttt{\#eval} & \ref{thm:bls12381} \\
+    Bartzia--Strub \cite{BartziaStrub14,Bartzia17} & Coq & Group law, divisors, Picard group & Not covered & Algebraic curve foundations \\
+    Angdinata--Xu \cite{AngdinataXu23} & Lean~4 / Mathlib & All-char.\ 5-coeff.\ affine group law & Not covered & Mathlib {\normalfont\ttfamily\scriptsize WeierstrassCurve} \\
+    Th{\'e}ry--Hanrot \cite{TheryHanrot07} & Coq & Point arithmetic for ECPP & General large-prime ECPP certs & Certified primality proving \\
+    Fiat-Crypto \cite{ErbsenPGSC19}; CryptOpt \cite{KuepperEG+23}; \cite{HvassAranhaSpitters23} & Coq & Prime-field arithmetic \& inversion & \texttt{BLS12-381} $\F_p, \F_r$ field code & Verified C/asm synthesis \\
+    Galois \cite{GaloisBLST20}; \code{AUCurves} \cite{AUCOBRAAUCurves} & SAW / Rocq & Pairing routines / code specs (no Weil reciprocity or non-degeneracy) & \texttt{blst} C/x64 routines; pairing curve synthesis & Implementation verification \\
+    EasyCrypt \cite{BartheGHZ11}; ACL2 \cite{CoglioMcCarthySmith23} & EasyCrypt / ACL2 & Axiomatized bilinear groups; ZK circuit specs & Prime/curve specs, no Miller proofs & Protocol / circuit soundness \\
+    \textbf{This work} (Thms.~\ref{thm:dedekind}--\ref{thm:bls12381}) & \textbf{Lean~4} (zero {\normalfont\ttfamily\scriptsize native\_decide}) & \textbf{Full all-char.\ Dedekind, Weil reciprocity, Weil/Tate/signed Ate, executable Miller loop} & \textbf{Kernel-checked $p, r$ primality, $\F_{p^{12}}$ tower, Miller + HHT certs, \code{py\_ecc} vs.\ CFRG, live \code{\#eval}} & \textbf{End-to-end math-to-concrete pairing verification} \\
     \bottomrule
   \end{tabular}
-  \caption{Relationship between published pairing references and the machine-checked Lean~4 theorems.}
-  \label{tab:prior-art}
+  \caption{Positioning relative to prior formalizations of elliptic curves, primality proving, and pairing-friendly cryptography.}
+  \label{tab:related}
 \end{table}
 
-\section{Preliminaries and Specification Architecture}
+\begin{figure}[t]
+  \centering
+  \resizebox{\textwidth}{!}{%
+  \begin{tikzpicture}[
+    layer/.style={rectangle, draw=blue!55!black, fill=blue!5, rounded corners=2pt, text width=8.5cm, minimum height=0.82cm, align=center, font=\footnotesize},
+    tree/.style={rectangle, draw=green!45!black, fill=green!6, rounded corners=2pt, align=center, font=\scriptsize},
+    arr/.style={-{Stealth[length=2mm]}, thick, draw=black!70}
+  ]
+    % Left column: 5-layer verification stack (centered at x = 0)
+    \node[layer] (L1) at (0, 4.8) {\textbf{Layer 1 (\Cref{sec:m1}):} Dedekind $R$, $\ord_P$, $\deg(\divop f)=0$, line divisors (Thms.~\ref{thm:dedekind}--\ref{thm:line-divisors})};
+    \node[layer] (L2) at (0, 3.6) {\textbf{Layer 2 (\Cref{sec:m2}):} Uniform $\evalAt_P$, $\sigma(Y)$, global tame symbol $\prod [f,g]_P = 1$ (Thm.~\ref{thm:weil-reciprocity})};
+    \node[layer] (L3) at (0, 2.4) {\textbf{Layer 3 (\Cref{sec:m3}):} Miller $f_{n,P}$, B{\'e}zout $|E[n]|=n^2$, Galois descent, Weil pairing (Thms.~\ref{thm:miller-fun}--\ref{thm:weil-nondeg})};
+    \node[layer] (L4) at (0, 1.2) {\textbf{Layer 4 (\Cref{sec:m4}):} Binary \code{millerLoopExec}, Tate--Lichtenbaum, signed Ate (Thms.~\ref{thm:miller-exec}--\ref{thm:optimal-ate})};
+    \node[layer] (L5) at (0, 0.0) {\textbf{Layer 5 (\Cref{sec:m5}):} \texttt{BLS12-381} primality, $\F_{p^{12}}$ tower, HHT, \code{towerLift}, \code{\#eval} (Thm.~\ref{thm:bls12381})};
+
+    \draw[arr] (L1) -- (L2);
+    \draw[arr] (L2) -- (L3);
+    \draw[arr] (L3) -- (L4);
+    \draw[arr] (L4) -- (L5);
+
+    % Right column: Balanced binary Chain certificate tree (centered at x = 8.4, completely disjoint from x <= 4.45)
+    \node[tree, minimum width=3.8cm] (root) at (8.4, 4.55) {\code{split(mid, left, right)}\\$s_0 \xrightarrow{\;N\text{ steps}\;} s_N$};
+    \node[tree, minimum width=2.2cm] (cL) at (6.7, 3.2) {\code{split($m_1$, ...)}\\$s_0 \to s_{N/2}$};
+    \node[tree, minimum width=2.2cm] (cR) at (10.1, 3.2) {\code{split($m_2$, ...)}\\$s_{N/2} \to s_N$};
+    \node[tree, minimum width=1.25cm] (l1) at (5.9, 1.85) {\code{single}\\$s_0 \!\to\! s_1$};
+    \node[tree, minimum width=1.25cm] (l2) at (7.5, 1.85) {\code{single}\\$\cdots$};
+    \node[tree, minimum width=1.25cm] (l3) at (9.3, 1.85) {\code{single}\\$\cdots$};
+    \node[tree, minimum width=1.35cm] (l4) at (10.9, 1.85) {\code{single}\\$s_{N-1} \!\to\! s_N$};
+
+    \draw[arr] (root.south) -- (cL.north);
+    \draw[arr] (root.south) -- (cR.north);
+    \draw[arr] (cL.south) -- (l1.north);
+    \draw[arr] (cL.south) -- (l2.north);
+    \draw[arr] (cR.south) -- (l3.north);
+    \draw[arr] (cR.south) -- (l4.north);
+
+    \node[align=center, font=\scriptsize\itshape, text width=5.6cm] (capR) at (8.4, 0.72) {Balanced \code{Chain} tree ($O(\log N)$ kernel depth): Pocklington, 136-step CM-ECPP, 63-doubling Miller loop, and 5-chain HHT final exp.};
+    \node[draw=green!45!black, dashed, rounded corners=3pt, fit=(root)(l1)(l4)(capR), inner sep=6pt] (boxR) {};
+    \draw[arr, dashed] (boxR.south) |- (L5.east);
+  \end{tikzpicture}%
+  }
+  \caption{Left: Five-layer algebraic and verification dependency stack. Right: Balanced logarithmic-depth binary \code{Chain} certificate tree avoiding kernel thunk blowup in 381-bit \texttt{BLS12-381} arithmetic without \code{native\_decide}.}
+  \label{fig:arch}
+\end{figure}
+
+% =========================================================================
+\section{Preliminaries, Notation, and Executable Miller Loop}
 \label{sec:prelim}
+% =========================================================================
 
-All ten theorems are stated over Mathlib's general 5-coefficient affine Weierstrass curve $W : y^2 + a_1 xy + a_3 y = x^3 + a_2 x^2 + a_4 x + a_6$ over a field $K$ with nonzero discriminant $W.\Delta \neq 0$, coordinate ring $W.\mathrm{CoordinateRing} := K[X, Y]/(W(X, Y))$, function field $W.\mathrm{FunctionField} := \operatorname{Frac}(W.\mathrm{CoordinateRing})$, and point group $W.\mathrm{Point}$ (with $0 = \infty$ representing the point at infinity and affine nonsingular points denoted $(x, y)$).
+Throughout, $K$ denotes an arbitrary field (of arbitrary characteristic unless stated otherwise) and $W$ denotes a smooth affine Weierstrass curve over $K$:
+\begin{equation}
+  \label{eq:weierstrass}
+  W : \quad Y^2 + (a_1 X + a_3) Y = X^3 + a_2 X^2 + a_4 X + a_6, \qquad W.\Delta \neq 0,
+\end{equation}
+with standard Tate invariants $b_2 = a_1^2 + 4a_2$, $b_4 = 2a_4 + a_1 a_3$, $b_6 = a_3^2 + 4a_6$, $b_8 = a_1^2 a_6 + 4 a_2 a_6 - a_1 a_3 a_4 + a_2 a_3^2 - a_4^2$, and discriminant $\Delta = -b_2^2 b_8 - 8 b_4^3 - 27 b_6^2 + 9 b_2 b_4 b_6 \neq 0$. Let
+\[
+  C(X) := X^3 + a_2 X^2 + a_4 X + a_6, \qquad L(X) := a_1 X + a_3,
+\]
+so $W(X, Y) = Y^2 + L(X) Y - C(X) \in K[X][Y]$. The affine \emph{coordinate ring} is $R := K[X][Y]/(W(X, Y))$ (denoted $W.\mathrm{CoordinateRing}$), a free rank-2 module over $K[X]$ with basis $\{1, Y\}$, and its fraction field is $K(W) := W.\mathrm{FunctionField} := \operatorname{Frac}(R)$. Let $W(K) := W.\mathrm{Point}$ denote the abelian group of $K$-rational nonsingular points, consisting of the point at infinity $0 = \infty$ together with all affine pairs $(x, y) \in K^2$ satisfying $W(x, y) = 0$ (all affine solutions are automatically nonsingular when $\Delta \neq 0$). For $(x, y) \in W(K)$, negation is $-(x, y) = (x, \negY(x, y))$ where $\negY(x, y) := -y - a_1 x - a_3$, and for $n \ge 1$ we write $E[n] := \{P \in W(K) : n \cdot P = 0\}$.
 
-\begin{definition}[Valuations, Principal Divisors, and Evaluation Including Infinity]
-  For nonzero $r \in W.\mathrm{CoordinateRing}$, define $\ord_0(r) := -\deg(\Nm_{K[X]}(r))$ and, at each affine point $P = (x, y)$, $\ord_P(r) := \operatorname{multiplicity}(\mathfrak{m}_P, (r))$ where $\mathfrak{m}_P := \mathrm{XYIdeal}(W, x, y)$ (\leanref{ordCoord}). Extending by $\ord_P(a/b) := \ord_P(a) - \ord_P(b)$ defines $\ord_P : W.\mathrm{FunctionField} \to \Z$ (\leanref{ordAt}), the finitely supported \emph{principal divisor} $\divop(f) := \sum_P \ord_P(f)\,[P]$ (\leanref{principalDivisor}), and divisor degree $\deg(D) := \sum_P D(P)$ (\leanref{divDegree}).
-  For $r = p(X) + q(X)Y \in W.\mathrm{CoordinateRing}$, define $\mathrm{lcInf}(r) \in K$ as the leading coefficient of $p$ or $q$ according to the weighted degree $\max(2\deg p,\, 2\deg q + 3)$, and define $\evalAt(P, f) \in K$ uniformly at affine points (via $W.\mathrm{CoordinateRing}/\mathfrak{m}_P \simeq K$) and at infinity (via $\mathrm{lcInf}(a)/\mathrm{lcInf}(b)$ when $\ord_0(f) = 0$). For a divisor $D$ disjoint from $\supp(\divop f)$, set $\evalDiv(f, D) := \prod_P \evalAt(P, f)^{D(P)}$.
-\end{definition}
-
-\begin{definition}[Line Functions, Canonical Miller Functions, and Pairings]
-  For $P, Q \in W.\mathrm{Point}$, let $v_P$ (\leanref{vertFun}), $\ell_{P, Q}$ (\leanref{lineFun}), and $g_{P, Q} := \ell_{P, Q} / v_{P+Q}$ (\leanref{chordTangentFun}) denote the canonical vertical, chord/tangent line, and chord-and-tangent ratio functions in $W.\mathrm{FunctionField}$ (normalized to leading coefficient $1$ at infinity).
-  Define the \emph{canonical Miller function} $f_{n, P}$ (\leanref{millerFun}) recursively for $n \in \N$ by $f_{0, P} = f_{1, P} = 1$ and $f_{n+1, P} = f_{n, P}\cdot g_{nP, P}$, and the \emph{signed Miller function} (\leanref{millerFunInt}) for $u \in \Z$ by $f_{m, P}$ for $u = m \ge 0$ and $f_{-m, P} := (f_{m, P}\cdot v_{mP})^{-1}$ for $u = -m < 0$.
+\begin{definition}[Valuations, $K$-Rational Principal Divisors, and Uniform Evaluation]
+  \label{def:val-eval}
+  For an affine point $P = (x, y) \in W(K)$, let $\fm_P := \langle X - x, Y - y \rangle \subset R$ denote its maximal ideal, with canonical quotient isomorphism $\mathrm{evalCoord}_P : R \twoheadrightarrow R/\fm_P \xrightarrow{\sim} K$.
   \begin{enumerate}[label=(\arabic*),leftmargin=*,itemsep=2pt]
-    \item \emph{Weil pairing} (\leanref{weilPairing}): For $P, Q \in E[n]$ and shift $S$ with $S, Q + S \notin \{0, P\}$,
+    \item \emph{Coordinate-ring and function-field orders:} For nonzero $r \in R$, define
       \[
-        e_n(P, Q) := \frac{\evalDiv\big(f_{n, P},\ [Q + S] - [S]\big)}{\evalDiv\big(f_{n, Q}\cdot g_{Q, S}^{-n},\ [P] - [0]\big)}.
+        \ord_0(r) := -\deg_X\!\bigl(\Nm_{K[X]}(r)\bigr), \qquad
+        \ord_P(r) := \mult\bigl(\fm_P,\, \langle r \rangle\bigr) \quad (P = (x, y) \in W(K)),
       \]
-    \item \emph{Reduced Tate--Lichtenbaum pairing} (\leanref{tatePairing}): Over a finite field $K$ of cardinality $q$ with $n \mid q - 1$, for $P \in E[n]$ and $Q \in W.\mathrm{Point}$ with shift $S$ avoiding $\{0, P, -Q, P - Q\}$,
+      where $\Nm_{K[X]} : R \to K[X]$ is the field/module norm of the rank-2 free $K[X]$-algebra $R$, and set $\ord_P(0) := 0$. For $f = a/b \in K(W)^\times$ ($a, b \in R \setminus \{0\}$), set $\ord_P(f) := \ord_P(a) - \ord_P(b)$ (proved independent of fraction representation in \Cref{thm:dedekind}).
+    \item \emph{$K$-rational principal divisor:} For $f \in K(W)^\times$, whenever $\{P \in W(K) : \ord_P(f) \neq 0\}$ is finite, define the finitely supported formal sum
       \[
-        \langle P, Q \rangle_n := \evalDiv\big(f_{n, P},\ [Q + S] - [S]\big)^{(q - 1)/n}.
+        \divop(f) := \sum_{P \in W(K)} \ord_P(f)\,[P] \in \mathrm{Div}(W(K)), \qquad
+        \deg\!\left(\sum_P n_P [P]\right) := \sum_P n_P.
       \]
-    \item \emph{Signed Optimal-Ate pairing} (\leanref{optimalAtePairing}): For $u \in \Z$, $r \mid q - 1$, and $Q, P \in W.\mathrm{Point}$, set $\eopt(Q, P) := 1$ if $Q = 0 \vee P = 0$, and otherwise $\eopt(Q, P) := \evalAt(P, f_{u, Q})^{(q - 1)/r}$.
-    \item \emph{Computable binary Miller loop} (\leanref{millerLoopAux}, \leanref{millerLoopExec}): Over any field $K$ with decidable equality, \leanref{millerLoopAux} recursively halves $n$, squaring the accumulator and multiplying by executable chord-and-tangent evaluations \leanref{chordTangentEvalExec} at doubling and addition steps, returning $(f, T) \in K \times W.\mathrm{Point}$ with $\mathrm{millerLoopExec}(W, n, P, Q) := f$.
+      Over an arbitrary field $K$, $\divop(f)$ is the restriction of the scheme-theoretic principal divisor to $K$-rational points and infinity (omitting higher-degree closed points); when $K$ is algebraically closed, every closed point is $K$-rational and the two notions coincide (\Cref{lem:nullstellensatz}).
+    \item \emph{Leading coefficient at infinity:} Writing $r = p(X) + q(X) Y \in R$ ($p, q \in K[X]$), define
+      \[
+        \lcInf(r) := \begin{cases}
+          \lc(p) & \text{if } q = 0 \text{ or } 2\deg q + 3 < 2\deg p,\\
+          \lc(q) & \text{otherwise.}
+        \end{cases}
+      \]
+    \item \emph{Uniform evaluation at affine points and infinity:} For $f \in K(W)$ and $P \in W(K)$, define $\evalAt_P(f) \in K$ by:
+      \begin{itemize}[leftmargin=1.5em,itemsep=1pt]
+        \item at $P = 0$: if $f \neq 0$ and $\ord_0(f) = 0$, choose $f = a/b$ ($a, b \in R \setminus \{0\}$) and set $\evalAt_0(f) := \lcInf(a)/\lcInf(b)$; otherwise $\evalAt_0(f) := 0$;
+        \item at affine $P = (x, y)$: if there exist $a, b \in R$ with $\mathrm{evalCoord}_P(b) \neq 0$ and $f = a/b$, set $\evalAt_P(f) := \mathrm{evalCoord}_P(a)/\mathrm{evalCoord}_P(b)$; otherwise $\evalAt_P(f) := 0$.
+      \end{itemize}
+      For a divisor $D = \sum_P n_P [P]$ with $\supp(D) \cap \supp(\divop f) = \emptyset$, define
+      \[
+        \evalDiv(f, D) := \prod_{P \in \supp(D)} \evalAt_P(f)^{n_P},
+      \]
+      also written $f(D)$.
   \end{enumerate}
 \end{definition}
 
-\section{Coordinate Ring, Valuations, and Line Divisors}
+\begin{definition}[Line Functions, Canonical Miller Functions, and Pairings]
+  \label{def:pairings}
+  For $P, Q \in W(K)$, define the vertical function $v_P$, chord/tangent line function $\ell_{P, Q}$, and chord-and-tangent ratio $g_{P, Q}$ in $K(W)$ by:
+  \begin{itemize}[leftmargin=*,itemsep=1pt]
+    \item $v_0 := 1$, and $v_{(x, y)} := X - x$;
+    \item $\ell_{0, Q} = \ell_{P, 0} := 1$; for affine $P = (x_1, y_1)$ and $Q = (x_2, y_2)$, $\ell_{P, Q} := X - x_1$ if $Q = -P$ (i.e., $x_1 = x_2$ and $y_1 = \negY(x_2, y_2)$), and $\ell_{P, Q} := Y - \bigl(\lambda(X - x_1) + y_1\bigr)$ otherwise, where $\lambda = W.\mathrm{slope}(x_1, x_2, y_1, y_2)$ is the standard chord/tangent slope;
+    \item $g_{0, Q} = g_{P, 0} := 1$, and $g_{P, Q} := \ell_{P, Q} / v_{P+Q}$ for affine $P, Q$.
+  \end{itemize}
+  Define the \emph{canonical Miller function} $f_{n, P}$ recursively for $n \in \N$ by $f_{0, P} := 1$ and $f_{n+1, P} := f_{n, P} \cdot g_{nP, P}$ (so $f_{1, P} = g_{0, P} = 1$), and the \emph{signed Miller function} for $u \in \Z$ by $f_{m, P}$ for $u = m \ge 0$ and $f_{-m, P} := (f_{m, P} \cdot v_{mP})^{-1}$ for $u = -m < 0$.
+  \begin{enumerate}[label=(\arabic*),leftmargin=*,itemsep=2pt]
+    \item \emph{Weil pairing:} For $n \ge 1$ and $P, Q \in E[n]$, choosing any shift $S \in W(K)$ with $S, Q + S \notin \{0, P\}$,
+      \[
+        e_n(P, Q) := \frac{\evalDiv\bigl(f_{n, P},\, [Q + S] - [S]\bigr)}{\evalDiv\bigl(f_{n, Q}\cdot g_{Q, S}^{-n},\, [P] - [0]\bigr)}.
+      \]
+    \item \emph{Reduced Tate--Lichtenbaum pairing:} Over a finite field $K$ of cardinality $q$ with $n \ge 1$ and $n \mid q - 1$, for $P \in E[n]$ and $Q \in W(K)$ with shift $S \in W(K)$ avoiding $\{0, P, -Q, P - Q\}$,
+      \[
+        \langle P, Q \rangle_n := \evalDiv\bigl(f_{n, P},\, [Q + S] - [S]\bigr)^{(q - 1)/n}.
+      \]
+    \item \emph{Signed single-loop Ate pairing:} Over a finite field $K$ of cardinality $q$ with $r \mid q - 1$ and $u \in \Z$, for $Q, P \in W(K)$ set $\eopt(Q, P) := 1$ if $Q = 0 \lor P = 0$, and otherwise
+      \[
+        \eopt(Q, P) := \evalAt_P(f_{u, Q})^{(q - 1)/r}.
+      \]
+  \end{enumerate}
+\end{definition}
+
+For executable evaluation over any field $K$ with decidable equality, we define direct affine evaluators $v^{\mathrm{exec}}_R(Q) := x_Q - x_R$ (and $1$ if $R = 0$ or $Q = 0$), $\ell^{\mathrm{exec}}_{P_1, P_2}(Q) := x_Q - x_1$ when $P_2 = -P_1$ or $y_Q - (\lambda(x_Q - x_1) + y_1)$ otherwise (and $1$ if $P_1, P_2$, or $Q$ is $0$), and $g^{\mathrm{exec}}_{P_1, P_2}(Q) := \ell^{\mathrm{exec}}_{P_1, P_2}(Q) / v^{\mathrm{exec}}_{P_1 + P_2}(Q)$ (and $1$ if $P_1 = 0$ or $P_2 = 0$). \Cref{alg:miller} defines the computable binary double-and-add Miller loop $\mathrm{millerLoopAux}(W, P, Q, n)$ and $\mathrm{millerLoopExec}(W, n, P, Q)$.
+
+\begin{algorithm}[t]
+  \DontPrintSemicolon
+  \caption{Computable Binary Double-and-Add Miller Loop (\code{millerLoopAux} / \code{millerLoopExec})}
+  \label{alg:miller}
+  \KwIn{Smooth Weierstrass curve $W/K$, $n \in \N$, points $P, Q \in W(K)$.}
+  \KwOut{Accumulator pair $(f, T) \in K \times W(K)$ with $\mathrm{millerLoopExec}(W, n, P, Q) := f$.}
+  \SetKwFunction{FMiller}{MillerAux}
+  \SetKwProg{Fn}{Function}{:}{}
+  \Fn{\FMiller{$W, P, Q, n$}}{
+    \lIf{$n = 0$}{\Return $(1, 0)$}
+    \lIf{$n = 1$}{\Return $(1, P)$}
+    $(f, T) \leftarrow \FMiller{$W, P, Q, \lfloor n / 2 \rfloor$}$\;
+    $f_2 \leftarrow f^2 \cdot g^{\mathrm{exec}}_{T, T}(Q)$;\quad $T_2 \leftarrow T + T$\;
+    \lIf{$n \equiv 0 \pmod 2$}{\Return $(f_2, T_2)$}
+    \lElse{\Return $\bigl(f_2 \cdot g^{\mathrm{exec}}_{T_2, P}(Q),\; T_2 + P\bigr)$}
+  }
+\end{algorithm}
+
+% =========================================================================
+\section{Dedekind Domain Structure, Valuations, and Line Divisors}
 \label{sec:m1}
+% =========================================================================
+
+We begin by proving the foundational ring-theoretic and divisor properties of $R = W.\mathrm{CoordinateRing}$ uniformly across all characteristics, including $\charK K = 2, 3$.
+
+\begin{lemma}[Explicit Conjugate and Weighted Norm Degree]
+  \label{lem:conj-norm}
+  For every $r = p(X) + q(X) Y \in R$ ($p, q \in K[X]$), its conjugate $r' := \bigl(p - q L\bigr) - q Y \in R$ satisfies
+  \begin{equation}
+    \label{eq:conj-norm}
+    r \cdot r' = \Nm_{K[X]}(r) = p^2 - p q L - q^2 C \in K[X],
+  \end{equation}
+  and for $r \neq 0$,
+  \begin{equation}
+    \label{eq:weighted-deg}
+    \deg_X\!\bigl(\Nm_{K[X]}(r)\bigr) = \max\bigl(2\deg p,\; 2\deg q + 3\bigr) \neq 1.
+  \end{equation}
+  In particular, $\Nm_{K[X]}(r) = 0 \iff r = 0$.
+\end{lemma}
+
+\begin{proof}
+  In $K[X][Y]$, direct expansion gives
+  \[
+    (p + qY)\bigl((p - qL) - qY\bigr) - (p^2 - pqL - q^2 C) = -q^2\bigl(Y^2 + LY - C\bigr) = -q^2 W(X, Y),
+  \]
+  which vanishes in $R = K[X][Y]/(W)$. Since $Y^2 = C - L Y$ in $R$, left multiplication by $r$ in the $K[X]$-basis $\{1, Y\}$ has matrix $\begin{psmallmatrix} p & q C \\ q & p - q L \end{psmallmatrix}$, whose determinant is precisely $p(p - qL) - q^2 C = \Nm_{K[X]}(r)$, proving \eqref{eq:conj-norm}.
+  For \eqref{eq:weighted-deg}, note that $\deg C = 3$ (monic) and $\deg L \le 1$. If $q = 0$, $\Nm(r) = p^2$ has degree $2\deg p$. If $q \neq 0$, then $\deg(p^2) = 2\deg p$ is even, $\deg(q^2 C) = 2\deg q + 3$ is odd, and $\deg(pqL) \le \deg p + \deg q + 1 < \max(2\deg p, 2\deg q + 3)$ whenever $p \neq 0$ (since $2(\deg p + \deg q + 1) < 2\deg p + (2\deg q + 3)$). Because an even degree and an odd degree are never equal, the top terms of $p^2$ and $-q^2 C$ cannot cancel, yielding \eqref{eq:weighted-deg}. Clearly no integer of the form $2a$ or $2b+3$ ($a, b \ge 0$) equals $1$.
+\end{proof}
+
+\begin{lemma}[Local DVR Criterion in All Characteristics]
+  \label{lem:local-dvr}
+  For any field $K$, smooth curve $W/K$, and affine point $P = (x, y) \in W(K)$, the localization $R_{\fm_P}$ is a discrete valuation ring.
+\end{lemma}
+
+\begin{proof}
+  Because $R$ is a free rank-2 module over the PID $K[X]$, it is a Noetherian integral domain (by \Cref{lem:conj-norm} and the tower property of Noetherian rings) of Krull dimension $\le 1$ (integral over $K[X]$). Since $R/\fm_P \cong K$ and $0 \neq X - x \in \fm_P$, $\fm_P$ is a nonzero maximal ideal, so $R_{\fm_P}$ is a Noetherian local domain that is not a field. It therefore suffices to show that its maximal ideal $\fm_P R_{\fm_P} = \langle X - x, Y - y \rangle R_{\fm_P}$ is principal.
+
+  Define $u \in R$ as the class of
+  \[
+    u(X, Y) := \bigl(X^2 + (x + a_2) X + (x^2 + a_2 x + a_4)\bigr) - a_1 Y \in K[X][Y].
+  \]
+  Subtracting $W(x, y) = 0$ from $W(X, Y) = 0$ yields the exact identity in $R$:
+  \begin{equation}
+    \label{eq:dvr-identity}
+    (Y - y)\bigl(Y - \negY(x, y)\bigr) = (X - x) \cdot u,
+  \end{equation}
+  where $\negY(x, y) = -y - a_1 x - a_3$. Evaluating both factors at $P = (x, y)$ gives
+  \begin{align*}
+    \mathrm{evalCoord}_P(u) &= (3x^2 + 2a_2 x + a_4) - a_1 y = -\partial_X W(x, y), \\
+    \mathrm{evalCoord}_P\bigl(Y - \negY(x, y)\bigr) &= 2y + a_1 x + a_3 = \partial_Y W(x, y).
+  \end{align*}
+  Because $P$ is nonsingular ($W.\Delta \neq 0$), at least one of these evaluations is nonzero:
+  \begin{itemize}[leftmargin=*,itemsep=1pt]
+    \item If $\partial_X W(x, y) \neq 0$, then $u \notin \fm_P$ is a unit in $R_{\fm_P}$, so \eqref{eq:dvr-identity} gives $X - x = u^{-1}(Y - y)(Y - \negY(x,y)) \in \langle Y - y \rangle R_{\fm_P}$, hence $\fm_P R_{\fm_P} = \langle Y - y \rangle R_{\fm_P}$.
+    \item If $\partial_Y W(x, y) \neq 0$, then $Y - \negY(x, y) \notin \fm_P$ is a unit in $R_{\fm_P}$, so \eqref{eq:dvr-identity} gives $Y - y \in \langle X - x \rangle R_{\fm_P}$, hence $\fm_P R_{\fm_P} = \langle X - x \rangle R_{\fm_P}$.
+  \end{itemize}
+  In both cases $\fm_P R_{\fm_P}$ is principal, so $R_{\fm_P}$ is a DVR.
+\end{proof}
+
+\begin{lemma}[Nullstellensatz Classification and Primary-Quotient Dimension]
+  \label{lem:nullstellensatz}
+  Suppose $K$ is algebraically closed and $W/K$ is smooth.
+  \begin{enumerate}[label=(\arabic*),leftmargin=*,itemsep=1pt]
+    \item The map $(x, y) \mapsto \fm_{(x, y)}$ is a bijection between $W(K) \setminus \{0\}$ and the set $\mathrm{HeightOneSpectrum}(R)$ of nonzero prime ideals of $R$.
+    \item For every $\mathfrak{p} \in \mathrm{HeightOneSpectrum}(R)$ and every $e \in \N$, $\dim_K(R / \mathfrak{p}^e) = e$.
+  \end{enumerate}
+\end{lemma}
+
+\begin{proof}
+  (1) Injectivity follows because evaluating $X - x_1, Y - y_1 \in \fm_{(x_1, y_1)}$ at $(x_2, y_2)$ forces $x_1 = x_2$ and $y_1 = y_2$. For surjectivity, let $\mathfrak{p} \subset R$ be any nonzero prime ideal. Since $R$ is integral over $K[X]$, $\mathfrak{p} \cap K[X]$ is a nonzero prime ideal of the PID $K[X]$, hence generated by a monic irreducible polynomial $g(X)$. Because $K$ is algebraically closed, $g(X) = X - x$ for some $x \in K$, so $\langle X - x \rangle \subseteq \mathfrak{p}$. The monic quadratic $T^2 + (a_1 x + a_3)T - C(x) \in K[T]$ has a root $y \in K$, giving a nonsingular point $P = (x, y) \in W(K)$. By the ideal factorization $\langle X - x \rangle = \fm_P \cdot \fm_{-P}$ (cf.\ \cite[Lem.~5]{AngdinataXu23}), primality of $\mathfrak{p}$ implies $\fm_P \subseteq \mathfrak{p}$ or $\fm_{-P} \subseteq \mathfrak{p}$; maximality forces equality.
+
+  (2) By (1) and \Cref{lem:local-dvr}, $R$ is a Dedekind domain with $R/\mathfrak{p} \cong_K K$. We induct on $e$. The cases $e = 0$ ($R/R = 0$) and $e = 1$ ($R/\mathfrak{p} \cong K$) are immediate. For $e \to e + 1$, let $Q := R/\mathfrak{p}^{e+1}$ and $M := \mathfrak{p}^e / \mathfrak{p}^{e+1} \subseteq Q$. By the third isomorphism theorem, $Q / M \cong_K R/\mathfrak{p}^e$, which has dimension $e$ by induction. Choose an element $\pi_0 \in R$ of $\mathfrak{p}$-adic valuation $1$, set $a := \pi_0^e \in \mathfrak{p}^e$, and define the $K$-linear map $\psi : R \to Q$ by $\psi(r) = r a \bmod \mathfrak{p}^{e+1}$. By valuation additivity, $\ker \psi = \mathfrak{p}$. Its image is $(\langle a \rangle + \mathfrak{p}^{e+1}) / \mathfrak{p}^{e+1}$. Checking $\mathfrak{q}$-adic valuations at every height-one prime $\mathfrak{q}$ gives $\mathrm{val}_{\mathfrak{p}}(\langle a \rangle + \mathfrak{p}^{e+1}) = \min(e, e+1) = e$ and $\mathrm{val}_{\mathfrak{q}}(\langle a \rangle + \mathfrak{p}^{e+1}) = 0$ for $\mathfrak{q} \neq \mathfrak{p}$, so unique ideal factorization in the Dedekind domain $R$ forces $\langle a \rangle + \mathfrak{p}^{e+1} = \mathfrak{p}^e$. Hence $M = \mathrm{im}\,\psi \cong_K R/\mathfrak{p}$ has dimension $1$, giving $\dim_K(Q) = e + 1$.
+\end{proof}
 
 \begin{theorem}[Dedekind Domain, Discrete Valuations, and Degree-Zero Principal Divisors]
   \label{thm:dedekind}
   For any field $K$ and smooth affine Weierstrass curve $W$ over $K$ ($W.\Delta \neq 0$):
   \begin{enumerate}[label=(\arabic*),leftmargin=*,itemsep=2pt]
-    \item $W.\mathrm{CoordinateRing}$ is a Dedekind domain.
-    \item For every nonzero $f \in W.\mathrm{FunctionField}$, $\{P : \ord_P(f) \neq 0\}$ is finite, $\divop(f)(P) = \ord_P(f)$, and at every $P \in W.\mathrm{Point}$, $\ord_P(fg) = \ord_P(f) + \ord_P(g)$ and $\ord_P(f + g) \ge \min(\ord_P(f), \ord_P(g))$ (for $g \neq 0$, $f + g \neq 0$).
-    \item For every nonzero $r \in W.\mathrm{CoordinateRing}$, $\ord_0(r) = -\deg(\Nm_{K[X]}(r))$ and $\ord_{(x,y)}(r) = \operatorname{multiplicity}(\mathfrak{m}_{(x,y)}, (r))$.
-    \item If $K$ is algebraically closed, then for every nonzero $f \in W.\mathrm{FunctionField}$, $\deg(\divop f) = 0$, and $\divop f = 0 \implies \exists c \in K^\times,\ f = c$.
+    \item $R = W.\mathrm{CoordinateRing}$ is a Dedekind domain.
+    \item For every nonzero $f \in K(W)$, $\{P \in W(K) : \ord_P(f) \neq 0\}$ is finite, $\divop(f)(P) = \ord_P(f)$, and at every $K$-rational point $P \in W(K)$ (including $P = 0$), $\ord_P$ is well-defined and satisfies $\ord_P(fg) = \ord_P(f) + \ord_P(g)$ and $\ord_P(f + g) \ge \min(\ord_P(f), \ord_P(g))$ (for $g \neq 0$, $f + g \neq 0$).
+    \item For every nonzero $r \in R$, $\ord_0(r) = -\deg_X(\Nm_{K[X]}(r))$ and $\ord_{(x, y)}(r) = \mult(\fm_{(x, y)}, \langle r \rangle)$.
+    \item If $K$ is algebraically closed, then for every nonzero $f \in K(W)$, $\deg(\divop f) = 0$, and $\divop f = 0 \implies \exists c \in K^\times,\ f = c$.
   \end{enumerate}
 \end{theorem}
 
-\begin{proof}[Proof sketch]
-  Verified as \leanref{coordinateRing_isDedekindDomain_and_principal_deg_zero} via \leanmod{M1/Dedekind.lean}, \leanmod{M1/Valuations.lean}, and \leanmod{M1/PrincipalDivisors.lean}.
-  Over an algebraically closed field $L$ with $W_L.\Delta \neq 0$, every nonzero prime ideal of $W_L.\mathrm{CoordinateRing}$ is of the form $\mathrm{XYIdeal}(W_L, x, y)$ for a nonsingular point $(x, y)$ and localizes to a discrete valuation ring (established across all characteristics without short-Weierstrass reduction), making $W_L.\mathrm{CoordinateRing}$ a Dedekind domain. To prove integral closedness over an arbitrary field $K$, we base-change to $L := \mathrm{AlgebraicClosure}(K)$, lift any integral element $\alpha = a/s \in K(W)$ to $b \in W_L.\mathrm{CoordinateRing}$, clear the denominator $s$ via its norm $d := \Nm_{K[X]}(s) \in K[X]$ using the conjugate $s'$, and descend $d$-divisibility of both $K[X]$-basis coefficients of $a\,s'$ (\leanmod{M1/Dedekind.lean}). At affine points, $\ord_P$ coincides with the $\mathfrak{m}_P$-adic valuation; at infinity, $\ord_0(r) = -\deg(\Nm_{K[X]}(r))$ satisfies the ultrametric triangle inequality via $\max(2\deg p, 2\deg q + 3)$, extending to $\operatorname{Frac}(W.\mathrm{CoordinateRing})$ with finite support (\leanmod{M1/Valuations.lean}). Over algebraically closed $K$, Nullstellensatz-style classification identifies nonzero points with $\operatorname{HeightOneSpectrum}(W.\mathrm{CoordinateRing})$ and gives $\dim_K(W.\mathrm{CoordinateRing}/\mathfrak{m}_P^e) = e$; applying the Chinese Remainder isomorphism $W.\mathrm{CoordinateRing}/(r) \simeq \prod_{v \in S} W.\mathrm{CoordinateRing}/v.\mathrm{maxPowDividing}(r)$ matches $\dim_K(W.\mathrm{CoordinateRing}/(r)) = \deg(\Nm_{K[X]}(r))$ to $\sum_{P \neq 0} \ord_P(r) = -\ord_0(r)$, proving $\deg(\divop f) = 0$. If $\divop f = 0$, regularity at all affine height-one primes places $f = r = p + qY \in W.\mathrm{CoordinateRing}$, and $0 \le \ord_0(r) = -\deg(\Nm_{K[X]}(r))$ forces $2\deg p \le 0$ and $2\deg q + 3 \le 0$, giving $q = 0$, $\deg p = 0$, and hence $f \in K^\times$ (\leanmod{M1/PrincipalDivisors.lean}).
+\begin{proof}
+  \emph{Part (1):} $R$ is a Noetherian integral domain of Krull dimension $\le 1$, so it suffices to show that $R$ is integrally closed in $K(W)$. Let $L := \overline{K}$ with inclusion $\iota : K \hookrightarrow L$, induced base change $W_L$, coordinate ring $R_L$, and function field $L(W_L)$. By \Cref{lem:local-dvr,lem:nullstellensatz}(1), every nonzero prime localization of $R_L$ is a DVR, so $R_L$ is a Dedekind domain and hence integrally closed in $L(W_L)$.
+
+  Let $\alpha \in K(W)$ be integral over $R$. Its image in $L(W_L)$ is integral over $R_L$, hence lies in $R_L$: write $\iota_*(\alpha) = p_B + q_B Y$ with $p_B, q_B \in L[X]$. Write $\alpha = a/s$ with $a, s \in R$ and $s \neq 0$. By \Cref{lem:conj-norm}, the conjugate $s' \in R$ satisfies $s \cdot s' = d := \Nm_{K[X]}(s) \in K[X] \setminus \{0\}$. Clearing the denominator gives
+  \[
+    \alpha \cdot d = a \cdot s' = p_0 + q_0 Y \in R \qquad (p_0, q_0 \in K[X]).
+  \]
+  Mapping this identity into $R_L$ yields $(p_B \cdot \iota(d) - \iota(p_0)) \cdot 1 + (q_B \cdot \iota(d) - \iota(q_0)) \cdot Y = 0$. By $L[X]$-linear independence of $\{1, Y\}$, $\iota(d) \mid \iota(p_0)$ and $\iota(d) \mid \iota(q_0)$ in $L[X]$. Writing $p_0 = d \cdot u + \mathrm{rem}$ in $K[X]$ with $\deg(\mathrm{rem}) < \deg d$, mapping by $\iota$ preserves degree so $\iota(d) \mid \iota(\mathrm{rem})$ forces $\mathrm{rem} = 0$; hence $d \mid p_0$ and similarly $d \mid q_0$ in $K[X]$, say $p_0 = d u$ and $q_0 = d v$. Then $\alpha \cdot d = (u + vY) \cdot d$, and cancelling $d \neq 0$ gives $\alpha = u + vY \in R$. Thus $R$ is integrally closed and therefore a Dedekind domain.
+
+  \emph{Parts (2)--(3):} Part (3) holds by \Cref{def:val-eval}(1) once $\ord_P$ is verified to be multiplicative and ultrametric on $R \setminus \{0\}$. At $P = 0$, $\Nm(rs) = \Nm(r)\Nm(s)$ gives $\ord_0(rs) = \ord_0(r) + \ord_0(s)$, and \eqref{eq:weighted-deg} gives
+  \begin{multline*}
+    \deg\Nm\bigl((p_1+p_2)+(q_1+q_2)Y\bigr) = \max\bigl(2\deg(p_1+p_2),\, 2\deg(q_1+q_2)+3\bigr) \\
+    \le \max\bigl(\deg\Nm(r_1),\, \deg\Nm(r_2)\bigr),
+  \end{multline*}
+  yielding $\ord_0(r_1 + r_2) \ge \min(\ord_0(r_1), \ord_0(r_2))$. At each affine $P = (x, y) \in W(K)$, $\fm_P$ is a height-one prime of the Dedekind domain $R$, so $\ord_P(r) = \mult(\fm_P, \langle r \rangle)$ equals the $\fm_P$-adic valuation of $r$, which is multiplicative and ultrametric. For well-definedness on $K(W)^\times$, if $a/b = z_1/z_2$ then $a z_2 = z_1 b$, so multiplicativity gives $\ord_P(a) - \ord_P(b) = \ord_P(z_1) - \ord_P(z_2)$. Multiplicativity and the ultrametric inequality extend immediately to fractions. For finite support, any nonzero principal ideal $\langle r \rangle$ in the Dedekind domain $R$ has finitely many prime ideal factors; since $(x, y) \mapsto \fm_{(x, y)}$ is injective, $\{P \in W(K) : \ord_P(r) \neq 0\}$ is finite, and taking the union for numerator and denominator yields finite support for every $f \in K(W)^\times$.
+
+  \emph{Part (4):} Assume $K$ is algebraically closed. By multiplicativity it suffices to prove $\deg(\divop r) = 0$ for $r \in R \setminus \{0\}$. Let $S := \{\mathfrak{p} \in \mathrm{HeightOneSpectrum}(R) : \mult(\mathfrak{p}, \langle r \rangle) > 0\}$. Unique factorization in $R$ gives $\langle r \rangle = \bigcap_{\mathfrak{p} \in S} \mathfrak{p}^{e_{\mathfrak{p}}}$ ($e_{\mathfrak{p}} := \mult(\mathfrak{p}, \langle r \rangle)$) with pairwise coprime factors, so the Chinese Remainder Theorem provides a $K$-linear isomorphism
+  \[
+    R / \langle r \rangle \xrightarrow{\;\sim\;} \prod_{\mathfrak{p} \in S} R / \mathfrak{p}^{e_{\mathfrak{p}}}.
+  \]
+  Because $R$ is free of finite rank over the PID $K[X]$, the invariant-factor decomposition over $K[X]$ gives $\dim_K(R / \langle r \rangle) = \deg_X(\Nm_{K[X]}(r))$. Combining this with \Cref{lem:nullstellensatz}(1)--(2),
+  \[
+    -\ord_0(r) = \deg_X\!\bigl(\Nm_{K[X]}(r)\bigr) = \dim_K(R / \langle r \rangle) = \sum_{\mathfrak{p} \in S} \dim_K(R / \mathfrak{p}^{e_{\mathfrak{p}}}) = \sum_{\mathfrak{p} \in S} e_{\mathfrak{p}} = \sum_{P \in W(K) \setminus \{0\}} \ord_P(r),
+  \]
+  so $\deg(\divop r) = 0$. Finally, suppose $f \in K(W)^\times$ satisfies $\divop f = 0$. Then $\ord_P(f) \ge 0$ for all affine $P \in W(K)$, so by \Cref{lem:nullstellensatz}(1) $f$ has non-negative valuation at every height-one prime of the Dedekind domain $R$, forcing $f = r \in R$. Then $0 = \ord_0(r) = -\deg_X(\Nm_{K[X]}(r))$, so by \eqref{eq:weighted-deg} $\max(2\deg p, 2\deg q + 3) = 0$, forcing $q = 0$ and $\deg p = 0$, i.e., $f = p \in K^\times$.
 \end{proof}
 
-\begin{theorem}[Exact Line, Vertical, and Chord-and-Tangent Principal Divisors]
+\begin{theorem}[Exact Vertical, Line, and Chord-and-Tangent Principal Divisors]
   \label{thm:line-divisors}
-  For any field $K$ with decidable equality, smooth affine Weierstrass curve $W$ ($W.\Delta \neq 0$), and any $P, Q \in W.\mathrm{Point}$, the functions $v_P$, $\ell_{P,Q}$, and $g_{P,Q}$ are nonzero and satisfy
+  For any field $K$ with decidable equality, smooth affine Weierstrass curve $W$ over $K$ ($W.\Delta \neq 0$), and any $P, Q \in W(K)$, the functions $v_P$, $\ell_{P, Q}$, and $g_{P, Q}$ are nonzero and satisfy
   \begin{align*}
     \divop(v_P) &= [P] + [-P] - 2[0], \\
     \divop(\ell_{P, Q}) &= [P] + [Q] + [-(P + Q)] - 3[0] \qquad (P \neq 0,\ Q \neq 0), \\
@@ -178,120 +433,439 @@ All ten theorems are stated over Mathlib's general 5-coefficient affine Weierstr
   \end{align*}
 \end{theorem}
 
-\begin{proof}[Proof sketch]
-  Verified as \leanref{line_and_vertical_divisor_group_law} in \leanmod{M1/LineDivisors.lean}.
-  The vertical function $X - x_P$ has $K[X]$-norm $(X - x_P)^2$ of degree $2$ (giving $\ord_0 = -2$) and ideal factorization $(X - x_P) = \mathfrak{m}_P\,\mathfrak{m}_{-P}$ (splitting cleanly whether $P = -P$ or $P \neq -P$, in all characteristics). For non-vertical lines $Y - (\lambda(X - x_P) + y_P)$, substituting into the 5-coefficient Weierstrass equation yields a monic cubic in $X$ whose $K[X]$-norm factors as $(X - x_P)(X - x_Q)(X - x_{P+Q})$ (giving $\ord_0 = -3$) and whose ideal factorizes as $\mathfrak{m}_P\,\mathfrak{m}_Q\,\mathfrak{m}_{-(P+Q)}$ across chord, tangent, and inflection cases. Subtracting $\divop(v_{P+Q})$ from $\divop(\ell_{P,Q})$ cancels $[-(P+Q)]$ and yields $\divop(g_{P,Q}) = [P] + [Q] - [P + Q] - [0]$ uniformly (including cases where $P = 0$, $Q = 0$, or $P + Q = 0$).
+\begin{proof}
+  For $v_P$: if $P = 0$, $v_0 = 1 \neq 0$ and $\divop(1) = 0 = [0] + [-0] - 2[0]$. If $P = (x, y)$, then $v_P = X - x \neq 0$, $\deg\Nm(X - x) = 2\deg(X - x) = 2$ gives $\ord_0(v_P) = -2$, and Mathlib's all-characteristic ideal factorization $\langle X - x \rangle = \fm_P \cdot \fm_{-P}$ \cite{AngdinataXu23} implies $\ord_R(v_P) = \mathbf{1}_{R = P} + \mathbf{1}_{R = -P}$ at every affine $R \in W(K)$ (yielding multiplicity $2$ automatically when $P = -P$).
+
+  For $\ell_{P, Q}$ with $P = (x_1, y_1)$ and $Q = (x_2, y_2)$: if $Q = -P$, then $\ell_{P, Q} = v_P$ and $P + Q = 0$, so $\divop(\ell_{P, Q}) = [P] + [-P] - 2[0] = [P] + [Q] + [0] - 3[0]$. Otherwise $P + Q = (x_3, y_3)$ is affine and $\ell_{P, Q} = Y - \Lambda(X)$ where $\Lambda(X) = \lambda(X - x_1) + y_1$ has $\deg(-\Lambda) \le 1$. By \eqref{eq:weighted-deg}, $\deg\Nm(-\Lambda + 1 \cdot Y) = \max(2\deg(-\Lambda), 3) = 3$, giving $\ord_0(\ell_{P, Q}) = -3$ and $\ell_{P, Q} \neq 0$. At every affine $R \in W(K)$, the chord-and-tangent ideal identity \cite[Thm.~6]{AngdinataXu23}
+  \[
+    \langle X - x_3 \rangle \cdot \fm_P \cdot \fm_Q = \langle Y - \Lambda(X) \rangle \cdot \fm_{P + Q}
+  \]
+  combined with $\langle X - x_3 \rangle = \fm_{-(P+Q)} \cdot \fm_{P+Q}$ yields, upon applying the additive $\fm_R$-adic valuation and cancelling $\ord_R(\fm_{P+Q})$,
+  \[
+    \ord_R(\ell_{P, Q}) = \mathbf{1}_{R = P} + \mathbf{1}_{R = Q} + \mathbf{1}_{R = -(P+Q)}
+  \]
+  uniformly across chord, tangent ($P = Q$), and inflection ($P + Q = -P$) configurations.
+
+  For $g_{P, Q}$: if $P = 0$ or $Q = 0$, $g_{P, Q} = 1$ and the right-hand side vanishes identically; for affine $P, Q$, subtracting $\divop(v_{P+Q}) = [P+Q] + [-(P+Q)] - 2[0]$ from $\divop(\ell_{P, Q})$ cancels $[-(P+Q)]$ and yields $\divop(g_{P, Q}) = [P] + [Q] - [P+Q] - [0]$.
 \end{proof}
 
-\section{All-Characteristic Weil Reciprocity via Tame Symbols}
+% =========================================================================
+\section{All-Characteristic Weil Reciprocity via Global Tame Symbols}
 \label{sec:m2}
+% =========================================================================
+
+To establish Weil reciprocity uniformly in all characteristics without projective coordinate charts, we verify that $\evalAt_P$ defines a valuation-ring homomorphism at every $P \in W(K)$ (including $P = 0$) and prove the global tame-symbol product formula $\prod_{P \in W(\overline{K})} [f, g]_P = 1$.
+
+\begin{lemma}[Leading-Coefficient and Valuation-Ring Homomorphism Laws]
+  \label{lem:eval-ring}
+  Let $W/K$ be smooth.
+  \begin{enumerate}[label=(\arabic*),leftmargin=*,itemsep=1pt]
+    \item For all $r, s \in R \setminus \{0\}$, $\lcInf(r s) = \lcInf(r)\,\lcInf(s)$ and
+      \begin{equation}
+        \label{eq:lc-norm-sign}
+        \lc\!\bigl(\Nm_{K[X]}(r)\bigr) = (-1)^{\deg_X\Nm_{K[X]}(r)}\,\lcInf(r)^2.
+      \end{equation}
+    \item For every $P \in W(K)$ (including $P = 0$), let $\cO_P := \{f \in K(W) : f = 0 \lor \ord_P(f) \ge 0\}$. Then $\evalAt_P : \cO_P \to K$ is a well-defined $K$-algebra homomorphism with $\evalAt_P(f) = 0 \iff f = 0 \lor \ord_P(f) > 0$, and $\evalAt_P(f^{-1}) = \evalAt_P(f)^{-1}$ whenever $f \neq 0$ and $\ord_P(f) = 0$.
+  \end{enumerate}
+\end{lemma}
+
+\begin{proof}
+  (1) Write $r_i = p_i + q_i Y$ ($i = 1, 2$). Multiplying in $R$ using $Y^2 = C - L Y$ gives
+  \[
+    r_1 r_2 = (p_1 p_2 + q_1 q_2 C) + (p_1 q_2 + q_1 p_2 - q_1 q_2 L) Y.
+  \]
+  Call $r_i$ \emph{$p$-dominated} if $q_i = 0$ or $2\deg q_i + 3 < 2\deg p_i$, and \emph{$q$-dominated} otherwise. Checking the four dominance combinations using $\deg C = 3$ (monic) and $\deg L \le 1$:
+  \begin{itemize}[leftmargin=*,itemsep=1pt]
+    \item Both $p$-dominated: $\deg(q_1 q_2 C) < \deg(p_1 p_2)$ and $2\deg(p_1 q_2 + q_1 p_2 - q_1 q_2 L) + 3 < 2\deg(p_1 p_2)$, so $r_1 r_2$ is $p$-dominated with $\lcInf(r_1 r_2) = \lc(p_1)\lc(p_2)$.
+    \item Mixed ($r_1$ $p$-dominated, $r_2$ $q$-dominated): $p_1 q_2 Y$ strictly dominates all other terms, so $r_1 r_2$ is $q$-dominated with $\lcInf(r_1 r_2) = \lc(p_1)\lc(q_2)$ (and symmetrically).
+    \item Both $q$-dominated: $q_1 q_2 C$ strictly dominates $p_1 p_2$ and the $Y$-coefficient, so $r_1 r_2$ is $p$-dominated with $\lcInf(r_1 r_2) = \lc(q_1)\lc(q_2)\lc(C) = \lc(q_1)\lc(q_2)$.
+  \end{itemize}
+  For \eqref{eq:lc-norm-sign}, recall $\Nm_{K[X]}(r) = p^2 - p q L - q^2 C$: if $r$ is $p$-dominated, $\deg\Nm(r) = 2\deg p$ is even and its leading term is $+p^2$, giving $+\lc(p)^2$; if $r$ is $q$-dominated, $\deg\Nm(r) = 2\deg q + 3$ is odd and its leading term is $-q^2 C$, giving $-\lc(q)^2 = (-1)^{\deg\Nm(r)}\lcInf(r)^2$.
+
+  (2) At $P = 0$: multiplicativity of $\lcInf$ implies $\evalAt_0(a/b) = \lcInf(a)/\lcInf(b)$ is independent of fraction representation and multiplicative on $\cO_0$. For additivity on $\cO_0$, if $\deg\Nm(s) < \deg\Nm(r)$ then $\lcInf(r + s) = \lcInf(r)$; if $\deg\Nm(r) = \deg\Nm(s)$ then $r, s$ share the same dominance parity, so either $\lcInf(r) + \lcInf(s) \neq 0$ (giving $\lcInf(r+s) = \lcInf(r) + \lcInf(s)$) or they cancel and $\deg\Nm(r+s) < \deg\Nm(r)$ (giving $\ord_0((r+s)/b) > 0$, hence $\evalAt_0 = 0$). At affine $P = (x, y)$: since $R_{\fm_P}$ is the valuation ring of $\ord_P$, every $f \in \cO_P$ admits a representation $f = a/b$ with $b \notin \fm_P$, i.e., $\mathrm{evalCoord}_P(b) \neq 0$; cross-multiplication shows $\mathrm{evalCoord}_P(a)/\mathrm{evalCoord}_P(b)$ is well-defined and inherits the $K$-algebra homomorphism properties of $\mathrm{evalCoord}_P$.
+\end{proof}
+
+\begin{definition}[Local Tame Symbol and Global Product]
+  \label{def:tame}
+  For $f, g \in K(W)^\times$ and $P \in W(K)$ (including $P = 0$), writing $v_P := \ord_P$, define
+  \[
+    [f, g]_P := (-1)^{v_P(f)\,v_P(g)}\,\evalAt_P\!\left(\frac{f^{v_P(g)}}{g^{v_P(f)}}\right) \in K^\times, \qquad
+    \tameProd(f, g) := \prod_{P \in \supp(\divop f) \cup \supp(\divop g)} [f, g]_P.
+  \]
+\end{definition}
+
+Note that $v_P(f^{v_P(g)} / g^{v_P(f)}) = 0$, so $[f, g]_P \in K^\times$ by \Cref{lem:eval-ring}(2), and $[f, g]_P = 1$ outside $\supp(\divop f) \cup \supp(\divop g)$.
+
+\begin{lemma}[Tame-Symbol Algebra and Steinberg Reduction]
+  \label{lem:tame-alg}
+  Let $W/K$ be smooth and $f, f_1, f_2, g \in K(W)^\times$. At every $P \in W(K)$:
+  \begin{enumerate}[label=(\arabic*),leftmargin=*,itemsep=1pt]
+    \item $[g, f]_P = [f, g]_P^{-1}$, $[f_1 f_2, g]_P = [f_1, g]_P [f_2, g]_P$, and $[f, -f]_P = 1$.
+    \item \emph{(Steinberg identity)} If $f \neq 1$, then $[f, 1 - f]_P = 1$.
+    \item If $K$ is algebraically closed, then $\tameProd(c, g) = 1$ for $c \in K^\times$, $\tameProd(f, f) = 1$, and whenever $h := f - g \neq 0$,
+      \begin{equation}
+        \label{eq:steinberg-red}
+        \tameProd(f, g) = \tameProd(f, f - g)\,\tameProd(f - g, g).
+      \end{equation}
+    \item If $\supp(\divop f) \cap \supp(\divop g) = \emptyset$, then $\tameProd(f, g) = \evalDiv(f, \divop g) / \evalDiv(g, \divop f)$.
+  \end{enumerate}
+\end{lemma}
+
+\begin{proof}
+  (1) Skew-symmetry and bimultiplicativity follow directly from \Cref{def:tame} and \Cref{lem:eval-ring}(2). For $[f, -f]_P$, set $n := v_P(f) = v_P(-f)$; then $f^n / (-f)^n = (-1)^{-n}$, so $[f, -f]_P = (-1)^{n^2 - n} = 1$ because $n^2 - n$ is always even.
+
+  (2) Consider the sign of $n := v_P(f)$:
+  \begin{itemize}[leftmargin=*,itemsep=1pt]
+    \item $n < 0$: then $v_P(1 - f) = n$, $f^{-1} \in \fm_P$, and $f/(1-f) = (f^{-1} - 1)^{-1}$ evaluates to $-1$ at $P$, giving $[f, 1-f]_P = (-1)^{n^2} (-1)^n = (-1)^{n^2 + n} = 1$.
+    \item $n = 0$: if $v_P(1 - f) = 0$ then $[f, 1-f]_P = 1$; if $v_P(1 - f) > 0$ then $\evalAt_P(1 - f) = 0 \implies \evalAt_P(f) = 1$, so $[f, 1-f]_P = 1^{v_P(1-f)} = 1$.
+    \item $n > 0$: then $v_P(1 - f) = 0$ and $\evalAt_P(1 - f) = 1$, so $[f, 1-f]_P = 1^{-n} = 1$.
+  \end{itemize}
+
+  (3) For $c \in K^\times$, $v_P(c) = 0$ everywhere, so $\tameProd(c, g) = c^{\deg(\divop g)} = c^0 = 1$ by \Cref{thm:dedekind}(4). In particular $\tameProd(-1, f) = 1$, so $\tameProd(f, f) = \tameProd(f, -f) = 1$. For \eqref{eq:steinberg-red}, note $1 - f/h = -g/h$, so applying (2) globally and expanding by bimultiplicativity gives
+  \[
+    1 = \tameProd\!\left(\frac{f}{h},\, -\frac{g}{h}\right) = \frac{\tameProd(f, g)\,\tameProd(h, h)}{\tameProd(f, h)\,\tameProd(h, g)} = \frac{\tameProd(f, g)}{\tameProd(f, h)\,\tameProd(h, g)}.
+  \]
+  (4) When supports are disjoint, $[f, g]_P = \evalAt_P(f)^{v_P(g)}$ on $\supp(\divop g)$ and $[f, g]_P = \evalAt_P(g)^{-v_P(f)}$ on $\supp(\divop f)$.
+\end{proof}
+
+\begin{lemma}[Negation Involution, Fiber Multiplicity, and Base Case $g = X - x_0$]
+  \label{lem:norm-reciprocity}
+  Let $K$ be algebraically closed and $W/K$ be smooth.
+  \begin{enumerate}[label=(\arabic*),leftmargin=*,itemsep=1pt]
+    \item There is a $K[X]$-algebra involution $\sigma : R \xrightarrow{\sim} R$ defined by $\sigma(Y) := -Y - a_1 X - a_3$, satisfying $r \cdot \sigma(r) = \Nm_{K[X]}(r)$, $r + \sigma(r) \in K[X]$, and $\ord_{-P}(r) = \ord_P(\sigma(r))$ for all $r \in R$ and $P \in W(K)$.
+    \item For every affine $P = (x, y) \in W(K)$ and $r \in R \setminus \{0\}$,
+      \begin{equation}
+        \label{eq:fiber-mult}
+        \begin{cases}
+          \ord_P(r) + \ord_{-P}(r) = \rootMult_x\!\bigl(\Nm_{K[X]}(r)\bigr) & \text{if } P \neq -P,\\
+          \ord_P(r) = \rootMult_x\!\bigl(\Nm_{K[X]}(r)\bigr) & \text{if } P = -P.
+        \end{cases}
+      \end{equation}
+    \item For every $r \in R \setminus \{0\}$ and $x_0 \in K$, $\tameProd(r, X - x_0) = 1$.
+  \end{enumerate}
+\end{lemma}
+
+\begin{proof}
+  (1) Direct substitution verifies $W(X, -Y - L(X)) = (-Y-L)^2 + L(-Y-L) - C = Y^2 + LY - C = W(X, Y)$, so $\sigma$ is a well-defined $K[X]$-algebra involution sending $p + qY \mapsto (p - qL) - qY = r'$ (the conjugate of \Cref{lem:conj-norm}). Thus $r \cdot \sigma(r) = \Nm_{K[X]}(r)$ and $r + \sigma(r) = 2p - qL \in K[X]$. Since $\mathrm{evalCoord}_P(\sigma(r)) = \mathrm{evalCoord}_{-P}(r)$, $\sigma$ sends $\fm_P$ onto $\fm_{-P}$, giving $\ord_{-P}(r) = \ord_P(\sigma(r))$.
+
+  (2) For any nonzero polynomial $g(X) \in K[X]$, writing $g(X) = (X - x)^m h(X)$ with $h(x) \neq 0$ and using $\divop(X - x) = [P] + [-P] - 2[0]$ (\Cref{thm:line-divisors}) yields $\ord_P(g(X)) = e_P \cdot \rootMult_x(g)$, where $e_P = 2$ if $P = -P$ and $e_P = 1$ if $P \neq -P$. Applying this to $g = \Nm_{K[X]}(r) = r \cdot \sigma(r)$ gives $\ord_P(r) + \ord_{-P}(r) = e_P \cdot \rootMult_x(\Nm_{K[X]}(r))$, which reduces to \eqref{eq:fiber-mult} in both cases (dividing by $2$ when $P = -P$).
+
+  (3) We induct strongly on $n := \deg_X(\Nm_{K[X]}(r))$. If $(X - x_0) \mid r$ in $R$, write $r = (X - x_0) r'$; then $\deg\Nm(r') = n - 2 < n$, and \Cref{lem:tame-alg}(1,3) gives $\tameProd(r, X - x_0) = \tameProd(X - x_0, X - x_0)\,\tameProd(r', X - x_0) = 1$.
+
+  Assume now $(X - x_0) \nmid r$ in $R$, and pick a point $P_0 = (x_0, y_0) \in W(K)$ above $x_0$. Factor $N := \Nm_{K[X]}(r) = (X - x_0)^k h(X)$ with $h(x_0) \neq 0$, $\lc(h) = \lc(N)$, and $\deg h + k = n$. We evaluate the three disjoint blocks of $\tameProd(r, X - x_0)$:
+  \begin{itemize}[leftmargin=*,itemsep=2pt]
+    \item \emph{At infinity ($P = 0$):} $v_0(r) = -n$, $v_0(X - x_0) = -2$, sign $(-1)^{2n} = 1$, and $\lcInf((X - x_0)^n / r^2) = \lcInf(r)^{-2}$. By \eqref{eq:lc-norm-sign}, $\lcInf(r)^2 = (-1)^n \lc(N)$, so
+      \[
+        [r, X - x_0]_0 = (-1)^n \lc(h)^{-1}.
+      \]
+    \item \emph{Over the fiber $\{P_0, -P_0\}$ above $x_0$:} We claim $\prod_{P \in \{P_0, -P_0\}} [r, X - x_0]_P = (-1)^k h(x_0)$.
+      \begin{itemize}[leftmargin=1.3em,itemsep=1pt]
+        \item \emph{2-torsion case ($P_0 = -P_0$):} Since $\langle X - x_0 \rangle = \fm_{P_0}^2$, the non-divisibility $(X - x_0) \nmid r$ forces $k = \ord_{P_0}(r) \in \{0, 1\}$ (by \eqref{eq:fiber-mult}) while $\ord_{P_0}(X - x_0) = 2$. If $k = 0$, $[r, X - x_0]_{P_0} = r(P_0)^2 = r(P_0)\sigma(r)(P_0) = N(x_0) = h(x_0)$. If $k = 1$, consider $s(X) := r + \sigma(r) \in K[X]$. Since $\ord_{P_0}(r) = \ord_{P_0}(\sigma(r)) = 1$, we have $\ord_{P_0}(s(X)) \ge 1$; yet because $P_0 = -P_0$, $\ord_{P_0}(s(X)) = 2\,\rootMult_{x_0}(s)$ is \emph{even}, forcing $\ord_{P_0}(s(X)) \ge 2$. Therefore $\ord_{P_0}(\sigma(r)/r + 1) = \ord_{P_0}(s(X)/r) \ge 1$, giving $\evalAt_{P_0}(\sigma(r)/r) = -1$ (valid in \emph{every} characteristic, including $\charK K = 2$). Multiplying $\frac{r^2}{X - x_0} \cdot \frac{\sigma(r)}{r} = \frac{r\sigma(r)}{X - x_0} = h(X)$ and evaluating at $P_0$ yields $\evalAt_{P_0}(r^2/(X - x_0)) \cdot (-1) = h(x_0)$, hence $[r, X - x_0]_{P_0} = (-1)^2 (-h(x_0)) = (-1)^1 h(x_0)$.
+        \item \emph{Split case ($P_0 \neq -P_0$):} Since $\langle X - x_0 \rangle = \fm_{P_0}\fm_{-P_0}$, non-divisibility forces at least one of $\ord_{P_0}(r), \ord_{-P_0}(r)$ to be $0$; without loss of generality $\ord_{-P_0}(r) = 0$ and $\ord_{P_0}(r) = k$ by \eqref{eq:fiber-mult}, while $\ord_{\pm P_0}(X - x_0) = 1$. Then
+          \begin{align*}
+            [r, X - x_0]_{P_0}\,[r, X - x_0]_{-P_0}
+              &= (-1)^k \evalAt_{P_0}\!\left(\frac{r}{(X - x_0)^k}\right)\cdot \evalAt_{-P_0}(r) \\
+              &= (-1)^k \evalAt_{P_0}\!\left(\frac{r\,\sigma(r)}{(X - x_0)^k}\right) = (-1)^k h(x_0).
+          \end{align*}
+      \end{itemize}
+    \item \emph{All other affine points ($x \neq x_0$):} On each fiber $\{P_x, -P_x\}$ above a root $x$ of $h$, $\ord_{\pm P_x}(X - x_0) = 0$ and $\evalAt_{\pm P_x}(X - x_0) = x - x_0$. By \eqref{eq:fiber-mult}, the total exponent on the fiber is $-\rootMult_x(h)$. Factoring $h(X) = \lc(h)\prod_x (X - x)^{\rootMult_x(h)}$ over $K = \overline{K}$ gives $h(x_0) = \lc(h)(-1)^{\deg h}\prod_x (x - x_0)^{\rootMult_x(h)}$, so the product over all remaining affine points equals $\lc(h)(-1)^{\deg h} / h(x_0)$.
+  \end{itemize}
+  Multiplying the three blocks together yields
+  \[
+    \tameProd(r, X - x_0) = (-1)^n \lc(h)^{-1} \cdot (-1)^k h(x_0) \cdot \frac{\lc(h)(-1)^{\deg h}}{h(x_0)} = (-1)^{n + k + \deg h} = (-1)^{2n} = 1. \qedhere
+  \]
+\end{proof}
 
 \begin{theorem}[All-Characteristic Weil Reciprocity Including Infinity]
   \label{thm:weil-reciprocity}
-  Let $K$ be an algebraically closed field and $W$ be a smooth affine Weierstrass curve over $K$ ($W.\Delta \neq 0$). For all nonzero $f, g \in W.\mathrm{FunctionField}$ whose principal divisors have disjoint supports,
+  Let $K$ be an algebraically closed field and $W$ be a smooth affine Weierstrass curve over $K$ ($W.\Delta \neq 0$). For all nonzero $f, g \in K(W)$ whose principal divisors have disjoint supports ($\supp(\divop f) \cap \supp(\divop g) = \emptyset$),
   \[
     \evalDiv(f,\, \divop g) = \evalDiv(g,\, \divop f).
   \]
 \end{theorem}
 
-\begin{proof}[Proof sketch]
-  Verified as \leanref{weil_reciprocity} via \leanmod{M2/EvalAt.lean}, \leanmod{M2/TameSymbol.lean}, \leanmod{M2/NormReciprocity.lean}, and \leanmod{M2_WeilReciprocity.lean}.
-  To avoid projective coordinate charts and characteristic restrictions, define at every point $P \in W.\mathrm{Point}$ (including $P = 0$) the local tame symbol and global product
+\begin{proof}
+  We prove the stronger global product formula $\tameProd(f, g) = 1$ for \emph{all} $f, g \in K(W)^\times$. First, since $K$ is algebraically closed, every $p \in K[X] \setminus \{0\}$ factors as $c \prod_i (X - x_i)$; by \Cref{lem:tame-alg}(1,3) and \Cref{lem:norm-reciprocity}(3), $\tameProd(r, p(X)) = 1$ for every $r \in R \setminus \{0\}$. By bimultiplicativity and skew-symmetry, $\tameProd(f, u) = \tameProd(u, g) = 1$ for all $f, g \in K(W)^\times$ and all $u \in K(X)^\times$.
+
+  Next, let $r_1 = p_1 + q_1 Y$ and $r_2 = p_2 + q_2 Y$ be any nonzero elements of $R$. If $q_1 = 0$ or $q_2 = 0$, then $r_1$ or $r_2$ lies in $K[X]^\times$ and $\tameProd(r_1, r_2) = 1$. Otherwise set $f_i := r_i / q_i = Y + p_i/q_i \in K(W)^\times$; since $q_1, q_2 \in K(X)^\times$, $\tameProd(r_1, r_2) = \tameProd(f_1, f_2)$. Their difference $h := f_1 - f_2 = (p_1 q_2 - p_2 q_1)/(q_1 q_2)$ lies in $K(X)$. If $h = 0$ then $f_1 = f_2$ and $\tameProd(f_1, f_2) = 1$ by \Cref{lem:tame-alg}(3); if $h \neq 0$, then \eqref{eq:steinberg-red} gives
   \[
-    [f, g]_P := (-1)^{\ord_P(f)\,\ord_P(g)}\,\evalAt\!\left(P,\, \frac{f^{\ord_P(g)}}{g^{\ord_P(f)}}\right), \qquad
-    \tameProd(f, g) := \prod_{P \in W.\mathrm{Point}} [f, g]_P.
+    \tameProd(f_1, f_2) = \tameProd(f_1, h)\,\tameProd(h, f_2) = 1 \cdot 1 = 1.
   \]
-  The proof proceeds in four stages:
-  \begin{enumerate}[leftmargin=*,itemsep=2pt]
-    \item \emph{Uniform evaluation API (\leanmod{M2/EvalAt.lean}):} Proves multiplicativity, additivity, nonvanishing, and inversion of $\evalAt(P, \cdot)$ on $\ord_P \ge 0$ uniformly at affine points and infinity, and shows $\mathrm{lcInf}$ is multiplicative and matches the leading norm sign.
-    \item \emph{Tame-symbol algebra (\leanmod{M2/TameSymbol.lean}):} Proves bimultiplicativity, skew-symmetry, $[f, -f]_P = 1$, and the Steinberg identity $[f, 1 - f]_P = 1$ at every $P$, implying the global subtraction reduction $\tameProd(f, g) = \tameProd(f, f - g)\,\tameProd(f - g, g)$ and the disjoint-support identity $\tameProd(f, g) = \evalDiv(f, \divop g) / \evalDiv(g, \divop f)$.
-    \item \emph{Base case $g = X - x_0$ (\leanmod{M2/NormReciprocity.lean}):} Constructs the general-characteristic negation involution $\sigma : W.\mathrm{CoordinateRing} \simeq W.\mathrm{CoordinateRing}$ satisfying $r \cdot \sigma(r) = \Nm_{K[X]}(r)$ and $\ord_{-P}(r) = \ord_P(\sigma(r))$, proves the exact fiber-multiplicity law (\leanref{fiber_ordCoord_sum_eq_rootMultiplicity}: $\ord_P(r) + \ord_{-P}(r) = \operatorname{rootMultiplicity}_{x}(\Nm_{K[X]}(r))$ when $P \neq -P$, and the single order $\ord_P(r) = \operatorname{rootMultiplicity}_{x}(\Nm_{K[X]}(r))$ at 2-torsion points $P = -P$), and deduces $\tameProd(r, X - x_0) = 1$ directly from the linear factorization of $\Nm_{K[X]}(r)$ over algebraically closed $K$.
-    \item \emph{Global product formula (\leanmod{M2_WeilReciprocity.lean}):} Factoring polynomials in $K[X]$ gives $\tameProd(f, u) = 1$ for all $u \in K(X)^\times$. Normalizing any two coordinate-ring elements $r_i = p_i + q_i Y$ ($q_i \neq 0$) to $f_i = Y + p_i/q_i$ makes $h := f_1 - f_2 \in K(X)$, so Steinberg subtraction gives $\tameProd(f_1, f_2) = \tameProd(f_1, h)\,\tameProd(h, f_2) = 1$. Bimultiplicativity extends $\tameProd(f, g) = 1$ to all $f, g \in W.\mathrm{FunctionField}^\times$, proving \Cref{thm:weil-reciprocity}.
-  \end{enumerate}
+  Finally, writing arbitrary $f = a_1/b_1, g = a_2/b_2 \in K(W)^\times$ with $a_i, b_i \in R \setminus \{0\}$, bimultiplicativity gives $\tameProd(f, g) = 1$. When $\supp(\divop f) \cap \supp(\divop g) = \emptyset$, \Cref{lem:tame-alg}(4) yields $\evalDiv(f, \divop g) = \evalDiv(g, \divop f)$.
 \end{proof}
 
+% =========================================================================
 \section{Canonical Miller Functions and Weil Pairing Theory}
 \label{sec:m3}
+% =========================================================================
 
 \begin{theorem}[Canonical Miller Functions and Exact Additive Composition]
   \label{thm:miller-fun}
-  For any field $K$ with decidable equality, smooth affine Weierstrass curve $W$ ($W.\Delta \neq 0$), and $P \in W.\mathrm{Point}$:
+  For any field $K$ with decidable equality, smooth affine Weierstrass curve $W$ over $K$ ($W.\Delta \neq 0$), and $P \in W(K)$:
   \begin{enumerate}[label=(\arabic*),leftmargin=*,itemsep=2pt]
     \item For every $n \ge 1$, $f_{n, P} \neq 0$ and $\divop(f_{n, P}) = n[P] - [n \cdot P] - (n - 1)[0]$ (simplifying to $n[P] - n[0]$ when $n \cdot P = 0$).
-    \item For all $a, b \ge 1$, $f_{a + b, P} = f_{a, P}\cdot f_{b, P}\cdot g_{aP, bP}$.
+    \item For all $a, b \ge 1$, $f_{a + b, P} = f_{a, P} \cdot f_{b, P} \cdot g_{aP, bP}$.
   \end{enumerate}
 \end{theorem}
 
-\begin{proof}[Proof sketch]
-  Verified as \leanref{miller_function_divisor_existence} in \leanmod{M3/MillerDivisors.lean}.
-  Part (1) follows immediately by induction on $n \ge 1$ from $f_{n+1, P} = f_{n, P}\cdot g_{nP, P}$ and \Cref{thm:line-divisors}. For (2), base-changing to $\overline{K} := \mathrm{AlgebraicClosure}(K)$, both sides of $f_{a+b, P} = f_{a, P} f_{b, P} g_{aP, bP}$ have identical principal divisors (by (1) and \Cref{thm:line-divisors}) and identical leading coefficient $1$ at infinity (since $\mathrm{lcInf}$ is multiplicative and equals $1$ on $v_R$, $\ell_{R_1, R_2}$, $g_{R_1, R_2}$, and hence $f_{n, P}$). By \Cref{thm:dedekind}(4), their ratio is a constant in $\overline{K}^\times$ equal to $1$, and injectivity of function-field base-change pulls equality back to $K$.
+\begin{proof}
+  (1) Induction on $n \ge 1$: for $n = 1$, $f_{1, P} = 1 \neq 0$ and $\divop(1) = 0 = 1[P] - [P] - 0[0]$. For $n \to n + 1$, $f_{n+1, P} = f_{n, P} \cdot g_{nP, P} \neq 0$ and \Cref{thm:line-divisors} gives
+  \[
+    \divop(f_{n+1, P}) = \bigl(n[P] - [nP] - (n - 1)[0]\bigr) + \bigl([nP] + [P] - [(n+1)P] - [0]\bigr) = (n+1)[P] - [(n+1)P] - n[0].
+  \]
+  (2) Extend $\lcInf$ multiplicatively to $K(W)^\times$ by setting $\lcInf(a/b) := \lcInf(a)/\lcInf(b)$ (well-defined by \Cref{lem:eval-ring}(1)), which restricts to the identity on $K^\times$. Note that $\lcInf(v_R) = 1$, $\lcInf(\ell_{R_1, R_2}) = 1$ (since $Y - \Lambda(X)$ has $\deg(-\Lambda) \le 1$, hence is $q$-dominated with $q = 1$), $\lcInf(g_{R_1, R_2}) = 1$, and inductively $\lcInf(f_{n, P}) = 1$. Base-changing to $L := \overline{K}$, the two sides $f_{a+b, P}$ and $f_{a, P} f_{b, P} g_{aP, bP}$ have identical principal divisors $(a+b)[P] - [(a+b)P] - (a+b-1)[0]$ by (1) and \Cref{thm:line-divisors}. By \Cref{thm:dedekind}(4), their ratio is a constant $c \in L^\times$; applying $\lcInf$ yields $c = \lcInf(\mathrm{LHS})/\lcInf(\mathrm{RHS}) = 1/1 = 1$. Injectivity of the base-change map $K(W) \hookrightarrow L(W_L)$ pulls equality back to $K(W)$.
 \end{proof}
 
 \begin{theorem}[Weil Pairing Well-Definedness, Bilinearity, Alternation, and Roots of Unity]
   \label{thm:weil-basic}
-  Let $K$ be algebraically closed with decidable equality, $W$ smooth ($W.\Delta \neq 0$), and $n \ge 1$ with $(n : K) \neq 0$. Then for all $P, P_1, P_2, Q, Q_1, Q_2 \in E[n]$:
+  Let $K$ be algebraically closed with decidable equality, $W/K$ smooth ($W.\Delta \neq 0$), and $n \ge 1$ with $(n : K) \neq 0$. Then for all $P, P_1, P_2, Q, Q_1, Q_2 \in E[n]$:
   \begin{enumerate}[label=(\arabic*),leftmargin=*,itemsep=2pt]
-    \item \emph{Shift-independence:} For every $S \in W.\mathrm{Point}$ with $S, Q + S \notin \{0, P\}$, $e_n(P, Q) = \evalDiv(f_{n,P}, [Q+S]-[S]) / \evalDiv(f_{n,Q}\cdot g_{Q,S}^{-n}, [P]-[0])$.
+    \item \emph{Shift-independence:} For every $S \in W(K)$ with $S, Q + S \notin \{0, P\}$,
+      \[
+        e_n(P, Q) = \frac{\evalDiv\bigl(f_{n, P},\, [Q + S] - [S]\bigr)}{\evalDiv\bigl(f_{n, Q}\cdot g_{Q, S}^{-n},\, [P] - [0]\bigr)}.
+      \]
     \item \emph{Bilinearity:} $e_n(P_1 + P_2, Q) = e_n(P_1, Q)\,e_n(P_2, Q)$ and $e_n(P, Q_1 + Q_2) = e_n(P, Q_1)\,e_n(P, Q_2)$.
     \item \emph{Alternation, skew-symmetry, and $n$-th roots of unity:} $e_n(P, P) = 1$, $e_n(Q, P) = e_n(P, Q)^{-1}$, $e_n(P, Q) \neq 0$, and $e_n(P, Q)^n = 1$.
   \end{enumerate}
 \end{theorem}
 
-\begin{proof}[Proof sketch]
-  Verified as \leanref{weil_pairing_well_defined_bilinear_alternating} in \leanmod{M3/WeilBasic.lean}.
-  Choosing $S \notin \{0, P, -Q, P - Q\}$ keeps $\{P, 0\}$ disjoint from $\{Q + S, S\}$, yielding $e_n(P, Q) \neq 0$. Shift-independence swaps one shift at a time via \Cref{thm:weil-reciprocity} applied to the shifted Miller function \leanref{weilShiftFun} and $g_{Q, S_1} / g_{Q, S_2}$ (using auxiliary disjoint shifts in $W(\overline{K})$), and also gives skew-symmetry $e_n(Q, P) = e_n(P, Q)^{-1}$ from the symmetric ratio. Left-additivity follows by applying \Cref{thm:weil-reciprocity} to $g_{P_1, P_2}^{-1}$ and \leanref{weilShiftFun} to cancel the divisor correction between $f_{n, P_1 + P_2}$ and $f_{n, P_1} f_{n, P_2}$; skew-symmetry immediately yields right-additivity, and induction $e_n(kP, Q) = e_n(P, Q)^k$ via repeated left-additivity gives $e_n(P, Q)^n = 1$. Alternation $e_n(P, P) = 1$ avoids any disjoint-support obstacle by applying the global tame-symbol formula $\tameProd(f_{n, P}, g_{P, S}) = 1$ directly (tracking the shared valuations at $0$ and $P$).
+\begin{proof}
+  Since $K$ is algebraically closed, $K$ is infinite and every $x \in K$ lifts to a point $(x, y) \in W(K)$, so $W(K)$ is infinite and shifts avoiding any finite subset exist. For $A \in E[n]$ and $S \in W(K)$, define the shifted Miller function $H_n(A, S) := f_{n, A} \cdot g_{A, S}^{-n}$ and degree-$0$ divisor $D(A, S) := [A + S] - [S]$; by \Cref{thm:line-divisors,thm:miller-fun}(1), $\divop(H_n(A, S)) = n\,D(A, S)$ (with $H_n(A, 0) = f_{n, A}$ and $D(A, 0) = [A] - [0]$). For any valid shift $S \notin \{0, P, -Q, P-Q\}$, $\{P, 0\}$ and $\{Q+S, S\}$ are disjoint, so both numerator and denominator in $e_n(P, Q)$ are nonzero by \Cref{lem:eval-ring}(2), giving $e_n(P, Q) \neq 0$.
+
+  \emph{Shift-independence and symmetric formula:} Let $T, S_1, S_2 \in W(K)$ satisfy $\{P+T, T\} \cap \{Q+S_i, S_i\} = \emptyset$ ($i = 1, 2$). Setting $u := g_{Q, S_2} / g_{Q, S_1}$, we have $\divop(u) = D(Q, S_1) - D(Q, S_2)$ and $H_n(Q, S_1) / H_n(Q, S_2) = u^n$. Applying \Cref{thm:weil-reciprocity} to $(H_n(P, T), u)$ gives
+  \[
+    \frac{H_n(P, T)(D(Q, S_1))}{H_n(P, T)(D(Q, S_2))} = H_n(P, T)(\divop u) = u\bigl(\divop H_n(P, T)\bigr) = u\bigl(D(P, T)\bigr)^n = \frac{H_n(Q, S_1)(D(P, T))}{H_n(Q, S_2)(D(P, T))}.
+  \]
+  Thus the ratio $H_n(P, T)(D(Q, S)) / H_n(Q, S)(D(P, T))$ is independent of $S$ (and by inversion, independent of $T$). Specializing $T = 0$ proves (1). Choosing an intermediate shift $S_0$ avoiding $\{0, P, T, P+T, -Q, P-Q, T-Q, P+T-Q\}$ yields the symmetric two-shift formula
+  \begin{equation}
+    \label{eq:weil-sym}
+    e_n(P, Q) = \frac{H_n(P, T)\bigl(D(Q, S)\bigr)}{H_n(Q, S)\bigl(D(P, T)\bigr)} \qquad \text{whenever } \{P + T, T\} \cap \{Q + S, S\} = \emptyset.
+  \end{equation}
+  Swapping $(P, T) \leftrightarrow (Q, S)$ in \eqref{eq:weil-sym} immediately gives skew-symmetry $e_n(Q, P) = e_n(P, Q)^{-1}$.
+
+  \emph{Bilinearity and $n$-th roots:} Given $P_1, P_2, Q \in E[n]$, pick $S \in W(K)$ avoiding $\{0, P_1, P_2, P_1+P_2, -Q, P_1-Q, P_2-Q, P_1+P_2-Q\}$. The functions $f_{n, P_1+P_2}/(f_{n, P_1} f_{n, P_2})$ and $g_{P_1, P_2}^{-n}$ share the identical principal divisor $n([P_1+P_2] - [P_1] - [P_2] + [0])$, so by \Cref{thm:dedekind}(4) they differ by a nonzero scalar, which cancels when evaluated on the degree-$0$ divisor $D(Q, S)$. Applying \Cref{thm:weil-reciprocity} to $(g_{P_1, P_2}^{-1}, H_n(Q, S))$ gives
+  \begin{align*}
+    \frac{f_{n, P_1+P_2}(D(Q, S))}{f_{n, P_1}(D(Q, S))\,f_{n, P_2}(D(Q, S))}
+      &= g_{P_1, P_2}^{-1}(D(Q, S))^n = g_{P_1, P_2}^{-1}\bigl(\divop H_n(Q, S)\bigr) \\
+      &= H_n(Q, S)\bigl(\divop g_{P_1, P_2}^{-1}\bigr) = \frac{H_n(Q, S)([P_1+P_2]-[0])}{H_n(Q, S)([P_1]-[0])\,H_n(Q, S)([P_2]-[0])}.
+  \end{align*}
+  Rearranging yields $e_n(P_1 + P_2, Q) = e_n(P_1, Q)\,e_n(P_2, Q)$. Skew-symmetry immediately yields right-additivity. Clearly $e_n(0, Q) = 1$, so induction gives $e_n(kP, Q) = e_n(P, Q)^k$, and hence $e_n(P, Q)^n = e_n(nP, Q) = 1$.
+
+  \emph{Alternation without disjointness:} For $P = 0$, $e_n(0, 0) = 1$. For $P \in E[n] \setminus \{0\}$, pick $S \notin \{0, P, -P\}$ and set $f := f_{n, P}$, $g := g_{P, S}$, and $h := f \cdot g^{-n} = H_n(P, S)$. The combined support of $\divop(f) = n[P] - n[0]$ and $\divop(g) = [P] + [S] - [P+S] - [0]$ is the four-point set $\{P, 0, S, P+S\}$, with local tame symbols
+  \begin{align*}
+    [f, g]_P &= (-1)^n \evalAt_P(h), & [f, g]_0 &= (-1)^n \evalAt_0(h)^{-1}, \\
+    [f, g]_S &= \evalAt_S(f), & [f, g]_{P+S} &= \evalAt_{P+S}(f)^{-1}.
+  \end{align*}
+  By the global tame-symbol formula $\tameProd(f, g) = 1$ (proved in \Cref{thm:weil-reciprocity}),
+  \[
+    1 = (-1)^{2n} \cdot \frac{\evalAt_P(h)}{\evalAt_0(h)} \cdot \frac{\evalAt_S(f)}{\evalAt_{P+S}(f)}
+    \implies e_n(P, P) = \frac{\evalAt_{P+S}(f)/\evalAt_S(f)}{\evalAt_P(h)/\evalAt_0(h)} = 1. \qedhere
+  \]
+\end{proof}
+
+We now prove full non-degeneracy of $e_n$ whenever $\charK K \nmid n$, uniformly in all characteristics including $\charK K = 2, 3$. We break the proof into four self-contained lemmas.
+
+\begin{lemma}[Translation Automorphisms and Formal Group Law $\bmod\,\fm_0^2$]
+  \label{lem:trans-formal}
+  Let $K$ be algebraically closed and $W/K$ be smooth, with generic point $G = (x, y) \in W(K(W))$.
+  \begin{enumerate}[label=(\arabic*),leftmargin=*,itemsep=1pt]
+    \item Each $Q \in W(K)$ induces a unique $K$-algebra automorphism $\tau_Q^* \in \operatorname{Aut}_K(K(W))$ sending $(x, y) \mapsto G + Q$, giving an injective group homomorphism $Q \mapsto \tau_Q^*$ that satisfies $\ord_R(\tau_Q^* f) = \ord_{R+Q}(f)$ and $\evalAt_R(\tau_Q^* f) = \evalAt_{R+Q}(f)$ ($f \in \cO_{R+Q}$) for all $R, Q \in W(K)$.
+    \item On the formal neighborhood $E_1 := \{A \in W(K(W)) : A = 0 \lor \ord_0(x(A)) < 0\}$, the parameter $t(A) := -x(A)/y(A)$ ($t(0) := 0$) satisfies $\ord_0(t(A)) \ge 1$ and $t(A + B) \equiv t(A) + t(B) \pmod{\fm_0^2}$ for all $A, B \in E_1$.
+    \item Whenever $n \ge 1$ satisfies $(n : K) \neq 0$, the point $nG = (x_n, y_n)$ is affine with $\ord_0(x_n) = -2$, $\ord_0(y_n) = -3$, inducing an injective $K$-algebra endomorphism $[n]^* : K(W) \hookrightarrow K(W)$ with $\tau_R^* \circ [n]^* = [n]^* \circ \tau_{nR}^*$, global unramifiedness $\ord_R([n]^* f) = \ord_{nR}(f)$, surjectivity of $[n]$ on $W(K)$, and finiteness of $E[n]$.
+  \end{enumerate}
+\end{lemma}
+
+\begin{proof}
+  (1) Over algebraically closed $K$, any nonconstant $u \in K(W) \setminus K$ is transcendental over $K$. Hence any affine $A = (x_A, y_A) \in W(K(W))$ with $x_A \notin K$ determines an injective $K$-algebra homomorphism $K(W) \hookrightarrow K(W)$ sending $(x, y) \mapsto (x_A, y_A)$. Taking $A = G + Q$ yields $\tau_Q^*$ with $\tau_{Q_1}^* \circ \tau_{Q_2}^* = \tau_{Q_1 + Q_2}^*$ and inverse $\tau_{-Q}^*$. Writing $t := -x/y$ ($\ord_0(t) = 1$) and $s := -1/y$ ($\ord_0(s) = 3$), we have $x = t/s$, $y = -1/s$, and $s = t^3 + a_1 t s + a_2 t^2 s + a_3 s^2 + a_4 t s^2 + a_6 s^3$. For affine $Q = (x_Q, y_Q)$, setting $u := t - x_Q s$ ($\ord_0(u) = 1$) and $\ell := (y - y_Q)/(x - x_Q) = -(1 + y_Q s)/u$, exact algebraic elimination of $G + Q$ yields
+  \[
+    \tau_Q^*(x) - x_Q = \frac{c_Y s^2 + c_X s^2 t + c_9 s^3}{s u^2}, \qquad
+    \tau_Q^*(y) - y_Q = -(\ell + a_1)\bigl(\tau_Q^*(x) - x_Q\bigr) - c_Y,
+  \]
+  where $c_Y = 2 y_Q + a_1 x_Q + a_3 = \partial_Y W(Q)$, $c_X = 3x_Q^2 + 2a_2 x_Q + a_4 - a_1 y_Q = -\partial_X W(Q)$, and $c_9 = y_Q^2 + a_1 x_Q y_Q - 2x_Q^3 - a_2 x_Q^2 + a_6$. Since $\ord_0(s u^2) = 5$, if $c_Y \neq 0$ then $\ord_0(\tau_Q^*(x) - x_Q) = 1 = \ord_Q(X - x_Q)$; if $c_Y = 0$ then $c_X \neq 0$ by nonsingularity, so $\ord_0(\tau_Q^*(x) - x_Q) = 2$ and $\ord_0(\tau_Q^*(y) - y_Q) = 1 = \ord_Q(Y - y_Q)$. Thus a uniformizer $u_Q$ at $Q$ maps under $\tau_Q^*$ to a uniformizer at $0$. Writing any $f \in K(W)^\times$ as $w u_Q^m$ with $w \in \cO_Q^\times$ gives $\ord_0(\tau_Q^* f) = \ord_Q(f)$ and $\evalAt_0(\tau_Q^* f) = \evalAt_Q(f)$ on $\cO_Q$. Composing with $\tau_R^*$ yields the formula at every $R \in W(K)$.
+
+  (2) For affine $A = (x_1, y_1) \in E_1$, the Weierstrass equation forces $2\ord_0(y_1) = 3\ord_0(x_1)$, so $\ord_0(t_1) \ge 1$, $\ord_0(s_1) = 3\ord_0(t_1) \ge 3$, and $t(A) + t(-A) = x_1(a_1 x_1 + a_3)/(y_1\,\negY(x_1, y_1)) \in \fm_0^2$. For non-opposite affine $A, B \in E_1$, write the chord/tangent line $y = \ell x + c$ in $(t, s)$-coordinates as $s = \lambda t + \nu$ with $\lambda = -\ell/c$, $\nu = -1/c$. Substituting the curve equation yields $\lambda = N/D$ with
+  \begin{align*}
+    N &= t_1^2 + t_1 t_2 + t_2^2 + a_1 s_1 + a_2 s_1(t_1 + t_2) + a_4 s_1^2 \quad (\ord_0(N) \ge 2),\\
+    D &= 1 - a_1 t_2 - a_2 t_2^2 - a_3(s_1 + s_2) - a_4 t_2(s_1 + s_2) - a_6(s_1^2 + s_1 s_2 + s_2^2) \quad (\ord_0(D) = 0),
+  \end{align*}
+  hence $\ord_0(\lambda) \ge 2$ and $\ord_0(\nu) = \ord_0(s_1 - \lambda t_1) \ge 3$. By Vieta's formulas for the three collinear points $A, B, -(A+B) = (x_3, y_3')$, setting $c_3 := 1 + a_2\lambda + a_4\lambda^2 + a_6\lambda^3$ ($\ord_0(c_3) = 0$) and $c_2 := a_1\lambda + a_2\nu + a_3\lambda^2 + 2a_4\lambda\nu + 3a_6\lambda^2\nu$ ($\ord_0(c_2) \ge 2$), we obtain $c_3(t_1 + t_2 + t_3') = -c_2 \in \fm_0^2$. Combining with $t(A+B) + t_3' \in \fm_0^2$ yields $A + B \in E_1$ and $t(A+B) \equiv t(A) + t(B) \pmod{\fm_0^2}$.
+
+  (3) Induction using (2) gives $t(nG) \equiv n \cdot t(G) \pmod{\fm_0^2}$. When $(n : K) \neq 0$, $\ord_0(t(nG)) = 1$, forcing $nG = (x_n, y_n)$ to be affine with $\ord_0(x_n) = -2$ and $\ord_0(y_n) = -3$, so $[n]^*$ is well-defined and satisfies $\tau_R^* \circ [n]^* = [n]^* \circ \tau_{nR}^*$. For any $r = p(X) + q(X)Y \in R \setminus \{0\}$, $\ord_0(p(x_n)) = -2\deg p$ and $\ord_0(q(x_n) y_n) = -(2\deg q + 3)$ have opposite parity, so $\ord_0([n]^* f) = \ord_0(f)$ for all $f$. Composing with $\tau_R^*$ gives $\ord_R([n]^* f) = \ord_{nR}(f)$ everywhere. For any $Q = (x_0, y_0) \in W(K)$, $f := [n]^*(X - x_0)$ has $\ord_0(f) = -2$; since $\deg(\divop f) = 0$, some $R$ satisfies $\ord_{nR}(X - x_0) = \ord_R(f) > 0$, hence $nR = \pm Q$, proving surjectivity of $[n]$. Finally, every $R \in E[n]$ has $\ord_R(x_n) = \ord_0(x) = -2$, so $E[n] \subseteq \supp(\divop x_n)$ is finite.
+\end{proof}
+
+\begin{lemma}[{Universal B{\'e}zout-Discriminant Parallelogram Law and $|E[n]| = n^2$}]
+  \label{lem:parallelogram}
+  Let $K$ be algebraically closed, $W/K$ smooth, and define the pole degree $\poleDeg(f) := \sum_{P \in W(K)} \max(0, -\ord_P(f))$ for $f \in K(W)^\times$ and $\poleDeg(A) := \poleDeg(x(A))$ for affine $A \in W(K(W))$.
+  \begin{enumerate}[label=(\arabic*),leftmargin=*,itemsep=1pt]
+    \item Define the 2-division polynomials $\Psi_2^2(r) := 4r^3 + b_2 r^2 + 2b_4 r + b_6$ and $\Phi_2(r) := r^4 - b_4 r^2 - 2b_6 r - b_8$. In $\Z[a_1, a_2, a_3, a_4, a_6, r]$,
+      \begin{equation}
+        \label{eq:bezout-delta}
+        U(r)\,\Psi_2^2(r) + V(r)\,\Phi_2(r) = \Delta,
+      \end{equation}
+      where $U(r) := 12r^3 - b_2 r^2 - 10 b_4 r + (b_2 b_4 - 27 b_6)$ and $V(r) := -48 r^2 - 8 b_2 r + (b_2^2 - 32 b_4)$.
+    \item For all affine $A, B \in W(K(W))$ with $x(A) \neq x(B)$ (so $A \pm B \neq 0$),
+      \begin{equation}
+        \label{eq:parallelogram}
+        \poleDeg(A + B) + \poleDeg(A - B) = 2\,\poleDeg(A) + 2\,\poleDeg(B).
+      \end{equation}
+    \item For every integer $m \ge 1$, $mG$ is affine with $\poleDeg(mG) = 2m^2$. Consequently, whenever $(n : K) \neq 0$, $|E[n]| = n^2$.
+  \end{enumerate}
+\end{lemma}
+
+\begin{proof}
+  (1) Direct polynomial expansion in $\Z[a_1, a_2, a_3, a_4, a_6, r]$ verifies \eqref{eq:bezout-delta} identically with zero divisions.
+
+  (2) Let $A = (x_1, y_1)$, $B = (x_2, y_2)$ with $x_1 \neq x_2$, and write $x_+ := x(A + B)$, $x_- := x(A - B)$, $D := (x_1 - x_2)^2 \neq 0$. Expanding the group-law $x$-coordinates yields the exact identities
+  \begin{align*}
+    D(x_+ + x_-) &= W_1 := 2(x_1 + x_2) x_1 x_2 + b_2 x_1 x_2 + b_4(x_1 + x_2) + b_6,\\
+    D(x_+ x_-) &= W_2 := x_1^2 x_2^2 - b_4 x_1 x_2 - b_6(x_1 + x_2) - b_8.
+  \end{align*}
+  Observe that along the diagonal $x_1 = x_2 = r$, $W_1|_{x_1=x_2=r} = \Psi_2^2(r)$ and $W_2|_{x_1=x_2=r} = \Phi_2(r)$. At any $P \in W(K)$, the non-archimedean identity $\max(0, -v_P(x_+)) + \max(0, -v_P(x_-)) = \max(0, -v_P(x_+ + x_-), -v_P(x_+ x_-))$ equals $v_P(D) - \min(v_P(D), v_P(W_1), v_P(W_2))$. Setting $h_A := \max(0, -v_P(x_1))$ and $h_B := \max(0, -v_P(x_2))$, clearly $v_P(D), v_P(W_1), v_P(W_2) \ge -(2h_A + 2h_B)$, and we verify equality is attained:
+  \begin{itemize}[leftmargin=*,itemsep=1pt]
+    \item If $v_P(x_1) < 0$ and $v_P(x_2) < 0$, then $x_1^2 x_2^2$ strictly dominates all other terms of $W_2$, giving $v_P(W_2) = 2v_P(x_1) + 2v_P(x_2) = -(2h_A + 2h_B)$.
+    \item If exactly one of $v_P(x_1), v_P(x_2)$ is negative, then $v_P(D) = 2\min(v_P(x_1), v_P(x_2)) = -(2h_A + 2h_B)$.
+    \item If $v_P(x_1) \ge 0$ and $v_P(x_2) \ge 0$ ($h_A = h_B = 0$), assume for contradiction that $v_P(D)$, $v_P(W_1)$, and $v_P(W_2)$ are all strictly positive. Evaluating at $P$ gives $r_1 := \evalAt_P(x_1) = \evalAt_P(x_2)$ (from $D(P) = 0$), and hence $\Psi_2^2(r_1) = W_1(P) = 0$ and $\Phi_2(r_1) = W_2(P) = 0$, which contradicts \eqref{eq:bezout-delta} since $U(r_1)\Psi_2^2(r_1) + V(r_1)\Phi_2(r_1) = \Delta \neq 0$.
+  \end{itemize}
+  Thus $\max(0, -v_P(x_+)) + \max(0, -v_P(x_-)) = 2h_A + 2h_B + v_P(D)$ at every $P \in W(K)$. Summing over all $P$ and applying $\sum_P v_P(D) = \deg(\divop D) = 0$ (\Cref{thm:dedekind}(4)) proves \eqref{eq:parallelogram}.
+
+  (3) For $m = 1$, $x(G) = x$ has a single pole at $0$ of order $2$, so $\poleDeg(G) = 2$. For $m = 2$, $2G \neq 0$ in all characteristics: if $2G = 0$ then $y = -y - a_1 x - a_3$, so $K[X]$-linear independence of $\{1, Y\}$ forces $2 = a_1 = a_3 = 0$, which makes $\Delta = 0$, contradiction. Hence $x(2G) = \Phi_2(x)/\Psi_2^2(x)$ (valid in all characteristics since $\Psi_2^2(x) = (2y + a_1 x + a_3)^2 \neq 0$). At $P = 0$, $v_0(\Phi_2(x)) = -8$ and $v_0(\Psi_2^2(x)) \ge -6$, so $\max(0, -v_0(x(2G))) = 8 + v_0(\Psi_2^2(x))$; at every affine $P$, \eqref{eq:bezout-delta} ensures $\Phi_2(x)$ and $\Psi_2^2(x)$ cannot simultaneously vanish, so $\max(0, -v_P(x(2G))) = v_P(\Psi_2^2(x))$. Summing over all $P$ and using $\deg(\divop \Psi_2^2(x)) = 0$ gives $\poleDeg(2G) = 8$.
+
+  For $m \ge 3$, assume inductively that $kG$ is affine with $\poleDeg(kG) = 2k^2$ for $1 \le k < m$. Since $\poleDeg((m - 1)G) = 2(m - 1)^2 \ge 8 > 2 = \poleDeg(G)$, we must have $x((m - 1)G) \neq x(G)$ (so $(m - 1)G \neq \pm G$ and $mG \neq 0$). Applying \eqref{eq:parallelogram} to $A = (m - 1)G$ and $B = G$ yields
+  \[
+    \poleDeg(mG) = 2 \cdot 2(m - 1)^2 + 2 \cdot 2 - 2(m - 2)^2 = 2m^2.
+  \]
+  Finally, when $(n : K) \neq 0$, \Cref{lem:trans-formal}(3) gives $\ord_P(x_n) = \ord_{nP}(x)$, which equals $-2$ if $P \in E[n]$ and is $\ge 0$ otherwise. Therefore $2n^2 = \poleDeg(x_n) = \sum_{P \in E[n]} 2 = 2|E[n]|$, proving $|E[n]| = n^2$.
+\end{proof}
+
+\begin{lemma}[Galois Descent and Abel--Jacobi on $W(K)$]
+  \label{lem:descent}
+  Let $K$ be algebraically closed, $W/K$ smooth, and $n \ge 1$ with $(n : K) \neq 0$.
+  \begin{enumerate}[label=(\arabic*),leftmargin=*,itemsep=1pt]
+    \item \emph{(Galois descent)} An element $f \in K(W)$ lies in the image $[n]^*(K(W))$ if and only if $\tau_Q^*(f) = f$ for all $Q \in E[n]$.
+    \item \emph{(Abel--Jacobi)} Every divisor $D = \sum_P n_P [P] \in \mathrm{Div}(W(K))$ with $\deg D = 0$ and $\sum_P n_P \cdot P = 0$ in $W(K)$ is principal ($D = \divop g$ for some $g \in K(W)^\times$).
+    \item \emph{(No simple-pole function)} If $h \in K(W)^\times$ satisfies $\divop(h) = [P] - [0]$, then $P = 0$.
+  \end{enumerate}
+\end{lemma}
+
+\begin{proof}
+  (1) First, for any effective divisor $D \ge 0$ of degree $d$, let $\cL(D) := \{g \in K(W) : g = 0 \lor \divop(g) + D \ge 0\}$. Induction on $d$ shows $\dim_K \cL(D) \le d + 1$: for $d = 0$, $\cL(0) = K$ by \Cref{thm:dedekind}(4); for $D = D' + [P]$, fixing a uniformizer $t_P := \tau_{-P}^*(-x/y)$ at $P$, the $K$-linear functional $g \mapsto \evalAt_P(g \cdot t_P^{D(P)})$ has kernel $\cL(D')$, increasing dimension by at most $1$.
+
+  Next, for any nonconstant $f \in K(W)$ of pole degree $d = \poleDeg(f)$ and any subfield $F_0 \subseteq K(W)$ containing $K(f)$, we have $[K(W) : F_0] \le d$: if $u_1, \dots, u_{d+1}$ were $F_0$-linearly independent, set $D_u := \sum_{i=1}^{d+1} \operatorname{poleDiv}(u_i)$, $m := \deg(D_u) + 1$, and $D := D_u + m\,\operatorname{poleDiv}(f)$ (degree $m - 1 + md$). The $(d + 1)(m + 1)$ elements $f^j u_i$ ($0 \le j \le m$, $1 \le i \le d+1$) lie in $\cL(D)$, whose $K$-dimension is $\le \deg(D) + 1 = m(d+1) < (d+1)(m+1)$, yielding a nontrivial relation $\sum_i p_i(f) u_i = 0$ with $p_i \in K[X]$ not all zero; since $f$ is transcendental over $K$, some $p_{i_0}(f) \in F_0^\times$, contradiction.
+
+  Now consider the subfield tower inside $E := K(W)$:
+  \[
+    F_0 := K(x_n) \;\subseteq\; F_1 := [n]^*(K(W)) \;\subseteq\; F_2 := K(W)^{E[n]} \;\subseteq\; E,
+  \]
+  where $F_1 \subseteq F_2$ because $\tau_Q^* \circ [n]^* = [n]^* \circ \tau_{nQ}^* = [n]^*$ for $Q \in E[n]$. By the pole-degree bound and \Cref{lem:parallelogram}(3), $[E : F_0] \le \poleDeg(x_n) = 2n^2$. Every nonzero $z = p(x_n)/q(x_n) \in F_0$ has \emph{even} valuation at infinity ($\ord_0(z) = 2\deg q - 2\deg p$), whereas $y_n = [n]^*(y) \in F_1$ has \emph{odd} valuation $\ord_0(y_n) = -3$; hence $y_n \notin F_0$, so $\{1, y_n\}$ is $F_0$-linearly independent in $F_1$ and $[F_1 : F_0] \ge 2$. Meanwhile, $E[n]$ acts faithfully on $E$ by $K$-automorphisms (\Cref{lem:trans-formal}(1)), so Artin's fixed-field theorem gives $[E : F_2] = |E[n]| = n^2$ (\Cref{lem:parallelogram}(3)). By the tower law,
+  \[
+    2n^2 \ge [E : F_0] = [F_1 : F_0] \cdot [F_2 : F_1] \cdot [E : F_2] \ge 2 \cdot [F_2 : F_1] \cdot n^2,
+  \]
+  forcing $[F_2 : F_1] = 1$ and hence $K(W)^{E[n]} = [n]^*(K(W))$.
+
+  (2) Induction on the support size of $D$ using $\divop(g_{A, B}) = [A] + [B] - [A + B] - [0]$ (\Cref{thm:line-divisors}) reduces any divisor $D$ to $[\sum_P n_P P] + (\deg D - 1)[0]$ modulo principal divisors; when $\deg D = 0$ and $\sum_P n_P P = 0$, the remainder is $[0] - [0] = 0$.
+
+  (3) If $\divop(h) = [P] - [0]$ with $P \neq 0$, then $h$ has no affine poles, so $h = r \in R$ (\Cref{lem:nullstellensatz}(1)), and $\ord_0(r) = -1$ gives $\deg_X(\Nm_{K[X]}(r)) = 1$, contradicting \eqref{eq:weighted-deg}.
 \end{proof}
 
 \begin{theorem}[All-Characteristic Non-Degeneracy of the Weil Pairing]
   \label{thm:weil-nondeg}
-  Let $K$ be algebraically closed with decidable equality, $W$ smooth ($W.\Delta \neq 0$), and $n \ge 1$ with $(n : K) \neq 0$ ($\charK K \nmid n$). If $P \in E[n]$ satisfies $e_n(P, Q) = 1$ for all $Q \in E[n]$, then $P = 0$.
+  Let $K$ be algebraically closed with decidable equality, $W/K$ smooth ($W.\Delta \neq 0$), and $n \ge 1$ with $(n : K) \neq 0$ ($\charK K \nmid n$). If $P \in E[n]$ satisfies $e_n(P, Q) = 1$ for all $Q \in E[n]$, then $P = 0$.
 \end{theorem}
 
-\begin{proof}[Proof sketch]
-  Verified as \leanref{weil_pairing_nondegenerate} across \leanmod{M3/Translation.lean}, \leanmod{M3/Endomorphisms.lean}, \leanmod{M3/Parallelogram.lean}, \leanmod{M3/GaloisDescent.lean}, and \leanmod{M3/NonDegeneracy.lean} (~4,850 lines), uniformly including $\charK K = 2, 3$:
-  \begin{enumerate}[leftmargin=*,itemsep=2pt]
-    \item \emph{Translation automorphisms (\leanmod{M3/Translation.lean}):} Constructs the generic point $G = (X, Y)$ on $W/K(W)$ and lifts translation by $Q \in W(K)$ to $K$-algebra automorphisms $\tau_Q^* : K(W) \simeq_K K(W)$ compatible with $\ord_P$ and $\evalAt$.
-    \item \emph{Formal group $\bmod\,\mathfrak{m}_0^2$ and unramifiedness (\leanmod{M3/Endomorphisms.lean}):} Using the uniformizer $t := -X/Y$ at infinity, proves $t(P_1 + P_2) \equiv t(P_1) + t(P_2) \pmod{\mathfrak{m}_0^2}$ in all characteristics. When $(n : K) \neq 0$, induction gives $\ord_0(x(nG)) = -2$ and $\ord_0(y(nG)) = -3$, inducing the pullback $[n]^* : K(W) \hookrightarrow K(W)$ with $\ord_R([n]^* f) = \ord_{nR}(f)$ (unramified everywhere), surjectivity of $[n]$ on $W(K)$, and finiteness of $E[n]$.
-    \item \emph{Universal B{\'e}zout-discriminant parallelogram law (\leanmod{M3/Parallelogram.lean}):} Proves an explicit universal polynomial identity
+\begin{proof}
+  Suppose $P \in E[n]$ satisfies $e_n(P, Q) = 1$ for all $Q \in E[n]$. Choose $P' \in W(K)$ with $n P' = P$ (\Cref{lem:trans-formal}(3)) and set $D_P := \sum_{T \in E[n]} ([P' + T] - [T])$. Then $D_P(R) = \mathbf{1}_{nR = P} - \mathbf{1}_{nR = 0}$, $\deg(D_P) = 0$, and $\sum_R D_P(R) \cdot R = |E[n]| \cdot P' = n^2 P' = nP = 0$. By \Cref{lem:descent}(2), there exists $g_P \in K(W)^\times$ with $\divop(g_P) = D_P$, whence $\divop(g_P^n) = n D_P = \divop([n]^* f_{n, P})$.
+
+  For any $Q \in E[n]$, $\divop(\tau_Q^* g_P) = \divop(g_P)$ (since $n(R + Q) = nR$), so by \Cref{thm:dedekind}(4) there exists $\zeta_Q \in K^\times$ with $\tau_Q^*(g_P) = \zeta_Q \cdot g_P$. We prove $\zeta_Q = e_n(P, Q)$. Pick $T_Q \in W(K)$ with $n T_Q = Q$, set $B := E[n] \cup (P' + E[n]) \supseteq \supp(\divop g_P)$, choose $S' \notin B \cup (B - T_Q) \cup (B - Q)$, and put $S := n S'$ (so $S, Q + S \notin \{0, P\}$). Define
+  \[
+    k := f_{n, T_Q} \cdot g_{T_Q, S'}^{-n} \cdot g_{Q, S'} \in K(W)^\times, \qquad
+    \divop(k) = n\bigl([T_Q + S'] - [S']\bigr) - \bigl([Q + S'] - [S']\bigr),
+  \]
+  whose support $\{T_Q + S', Q + S', S'\}$ is disjoint from $B \supseteq \supp(\divop g_P)$. Applying \Cref{thm:weil-reciprocity} to $(g_P, k)$ yields:
+  \begin{itemize}[leftmargin=*,itemsep=2pt]
+    \item \emph{Left-hand side:} Because $g_P^n$ and $[n]^* f_{n, P}$ share the same principal divisor, they have equal evaluation on the degree-$0$ divisor $[T_Q + S'] - [S']$, while $g_P([Q + S'] - [S']) = (\tau_Q^* g_P)(S') / g_P(S') = \zeta_Q$. Hence
       \[
-        U(r)\,\Psi_2^2(r) + V(r)\,\Phi_2(r) = W.\Delta \quad \text{in } \Z[a_1, a_2, a_3, a_4, a_6, r],
+        g_P(\divop k) = \frac{g_P^n([T_Q + S'] - [S'])}{g_P([Q + S'] - [S'])} = \frac{([n]^* f_{n, P})([T_Q + S'] - [S'])}{\zeta_Q} = \frac{f_{n, P}([Q + S] - [S])}{\zeta_Q}.
       \]
-      certifying the doubling formula $x(2P) = \Phi_2(x)/\Psi_2^2(x)$ and addition/subtraction formulas without dividing by $2$ or $3$. This yields the global parallelogram law \leanref{poleDeg_parallelogram}: $\deg_\infty(A + B) + \deg_\infty(A - B) = 2\deg_\infty(A) + 2\deg_\infty(B)$ under the hypotheses $A \neq 0$, $B \neq 0$, and distinct $x$-coordinates $x(A) \neq x(B)$. To prove $\deg_\infty(mG) = 2m^2$ for all $m \ge 1$ (\leanref{poleDeg_nsmul_genericPoint}), Lean proves $m = 1$ directly and establishes the doubling base case $m = 2$ separately (\leanref{poleDeg_two_smul_genericPoint}, giving $\deg_\infty(2G) = 8$), then for $m \ge 3$ compares $\deg_\infty((m-1)G) = 2(m-1)^2 \ge 8$ against $\deg_\infty(G) = 2$ to prove $x((m-1)G) \neq x(G)$ (and $(m-1)G \neq -G$, so $mG \neq 0$) before applying \leanref{poleDeg_parallelogram} to $((m-1)G, G)$. Since unramifiedness gives $x_n := [n]^*(x)$ a pole of order $2$ precisely at each $P \in E[n]$, summing pole orders yields $2|E[n]| = \deg_\infty(x_n) = 2n^2$, establishing $|E[n]| = n^2$ (\leanref{card_torsion_eq_sq}) whenever $\charK K \nmid n$.
-    \item \emph{Galois descent and Abel--Jacobi (\leanmod{M3/GaloisDescent.lean}, \leanmod{M3/NonDegeneracy.lean}):} Forming the subfield tower $F_0 := K(x_n) \le F_1 := [n]^*(K(W)) \le F_2 := K(W)^{E[n]} \le K(W)$, Riemann--Roch (\leanref{finrank_subfield_le_poleDeg}) bounds $[K(W) : F_0] \le \deg_\infty(x_n) = 2n^2$. Every nonzero element of $F_0$ has even order at infinity whereas $y_n := [n]^*(y) \in F_1$ has $\ord_0(y_n) = -3$, so $\{1, y_n\}$ is $F_0$-linearly independent in $F_1$ and $2 \le [F_1 : F_0]$. Artin's theorem (\leanref{FixedPoints.finrank_eq_card}) gives $[K(W) : F_2] = |E[n]| = n^2$, and the tower law forces $[F_2 : F_1] = 1$, identifying $K(W)^{E[n]} = [n]^*(K(W))$ to justify Galois descent (\leanref{fixed_by_torsion_iff_mem_range_mulEnd}). Proving Abel--Jacobi on $W.\mathrm{Point}$ yields a function $g_P \in K(W)^\times$ with $\divop(g_P) = [n]^*([P] - [0])$, and Weil reciprocity shows $\tau_Q^*(g_P) = e_n(P, Q)\,g_P$ for every $Q \in E[n]$. Thus $e_n(P, Q) = 1$ for all $Q \in E[n]$ implies $g_P \in [n]^*(K(W))$, so $g_P = [n]^*(h)$ with $\divop(h) = [P] - [0]$, which forces $P = 0$ because no non-constant rational function on a smooth elliptic curve has a single simple pole.
-  \end{enumerate}
+    \item \emph{Right-hand side:} Set $N_k := \prod_{T \in E[n]} \tau_T^*(k)$. Summing $\divop(\tau_T^* k)$ over $T \in E[n]$ gives $\divop(N_k) = \divop([n]^* H_n(Q, S))$, so evaluating at $[P'] - [0]$ gives
+      \begin{align*}
+        k(\divop g_P) &= \prod_{T \in E[n]} k([P' + T] - [T]) = N_k([P'] - [0]) \\
+                       &= \bigl([n]^* H_n(Q, S)\bigr)([P'] - [0]) = H_n(Q, S)([P] - [0]).
+      \end{align*}
+  \end{itemize}
+  Equating both sides gives $\zeta_Q = f_{n, P}([Q+S]-[S]) / H_n(Q, S)([P]-[0]) = e_n(P, Q)$. Since $e_n(P, Q) = 1$ for all $Q \in E[n]$, we have $\tau_Q^*(g_P) = g_P$ for all $Q \in E[n]$. By \Cref{lem:descent}(1), $g_P = [n]^*(h)$ for some $h \in K(W)^\times$. For every $A \in W(K)$, picking $R$ with $nR = A$ yields $\ord_A(h) = \ord_R([n]^* h) = \ord_R(g_P) = \mathbf{1}_{A = P} - \mathbf{1}_{A = 0}$, so $\divop(h) = [P] - [0]$. By \Cref{lem:descent}(3), $P = 0$.
 \end{proof}
 
-\section{Executable Miller Loop, Tate, and Optimal-Ate Pairings}
+% =========================================================================
+\section{Executable Miller Loop, Tate, and Signed Single-Loop Ate Pairings}
 \label{sec:m4}
+% =========================================================================
+
+\begin{lemma}[Field-Homomorphism Compatibility of Valuations and Evaluations]
+  \label{lem:field-map}
+  For any field homomorphism $\iota : K \hookrightarrow L$, smooth $W/K$, $f \in K(W)$, $P \in W(K)$, and divisor $D$ disjoint from $\supp(\divop f)$, writing $W_L := W \times_K L$ and $\iota_*$ for the induced maps on points, divisors, and function fields:
+  \begin{gather*}
+    \ord_{\iota_*(P)}(\iota_* f) = \ord_P(f), \qquad
+    \evalAt_{\iota_*(P)}(\iota_* f) = \iota\bigl(\evalAt_P(f)\bigr), \\
+    \evalDiv(\iota_* f, \iota_* D) = \iota\bigl(\evalDiv(f, D)\bigr).
+  \end{gather*}
+\end{lemma}
+
+\begin{proof}
+  For $P = 0$, $\iota$ preserves polynomial degrees and leading coefficients, so $\ord_0$ and $\lcInf$ commute with $\iota_*$. For affine $P = (x, y)$, let $u_P \in R$ be the explicit uniformizer of \Cref{lem:local-dvr} ($X - x$ if $\partial_Y W(P) \neq 0$, else $Y - y$); since $\iota$ is injective, the same partial derivative is nonzero at $\iota_*(P)$, so $\iota_*(u_P)$ is a uniformizer at $\iota_*(P)$. Any $r \in R \setminus \{0\}$ satisfies $r b = u_P^k a$ for some $a, b \in R \setminus \fm_P$ with $k = \ord_P(r)$; mapping by $\iota_*$ preserves $\mathrm{evalCoord}(a), \mathrm{evalCoord}(b) \neq 0$, giving $\ord_{\iota_*(P)}(\iota_* r) = k$ and $\evalAt_{\iota_*(P)}(\iota_* f) = \iota(\evalAt_P(f))$ on $\cO_P$, whence $\evalDiv$ commutes with $\iota$.
+\end{proof}
 
 \begin{theorem}[Exact Equivalence of Computable Binary Miller Loop and Abstract Evaluation]
   \label{thm:miller-exec}
-  For any field $K$ with decidable equality, smooth affine Weierstrass curve $W$ ($W.\Delta \neq 0$), $n \ge 1$, and $P, Q \in W.\mathrm{Point}$ such that $Q \neq 0$ and $Q \neq \pm(k \cdot P)$ for all $1 \le k \le n$,
+  For any field $K$ with decidable equality, smooth affine Weierstrass curve $W/K$ ($W.\Delta \neq 0$), $n \ge 1$, and $P, Q \in W(K)$ such that $Q \neq 0$ and $Q \neq \pm(k \cdot P)$ for all $1 \le k \le n$,
   \[
-    (\mathrm{millerLoopAux}(W, P, Q, n)).2 = n \cdot P \qquad\text{and}\qquad
-    \mathrm{millerLoopExec}(W, n, P, Q) = \evalAt(Q, f_{n, P}).
+    \bigl(\mathrm{millerLoopAux}(W, P, Q, n)\bigr)_2 = n \cdot P \qquad\text{and}\qquad
+    \mathrm{millerLoopExec}(W, n, P, Q) = \evalAt_Q(f_{n, P}).
   \]
 \end{theorem}
 
-\begin{proof}[Proof sketch]
-  Verified as \leanref{executable_miller_loop_eq_divisor_function} in \leanmod{M4/MillerExec.lean}.
-  Away from poles, direct unfolding proves that \leanref{vertEvalExec}, \leanref{lineEvalExec}, and \leanref{chordTangentEvalExec} agree identically with $\evalAt(Q, v_R)$, $\evalAt(Q, \ell_{R_1, R_2})$, and $\evalAt(Q, g_{R_1, R_2})$. Strong induction on $n$ then matches the binary double-and-add recurrence of \leanref{millerLoopAux} against \Cref{thm:miller-fun}(2): $f_{2m, P} = f_{m, P}^2\,g_{mP, mP}$ and $f_{2m+1, P} = f_{2m, P}\,g_{2mP, P}$, using the non-pole hypothesis $Q \neq 0, \pm(k \cdot P)$ to apply multiplicativity of $\evalAt(Q, \cdot)$ at every step.
+\begin{proof}
+  At affine $Q = (x_Q, y_Q)$, unfolding definitions directly gives $v^{\mathrm{exec}}_R(Q) = \evalAt_Q(v_R)$ and $\ell^{\mathrm{exec}}_{P_1, P_2}(Q) = \evalAt_Q(\ell_{P_1, P_2})$. Whenever $Q \neq \pm(P_1 + P_2)$, \Cref{thm:line-divisors} gives $\ord_Q(v_{P_1+P_2}) = 0$ and $\ord_Q(\ell_{P_1, P_2}) \ge 0$, so \Cref{lem:eval-ring}(2) yields $g^{\mathrm{exec}}_{P_1, P_2}(Q) = \evalAt_Q(g_{P_1, P_2})$.
+
+  We now induct strongly on $n \ge 1$. For $n = 1$, \Cref{alg:miller} returns $(1, P) = (\evalAt_Q(f_{1, P}), 1 \cdot P)$. For $n \ge 2$, let $m := \lfloor n/2 \rfloor \ge 1$. Since $1 \le k \le m \implies k \le n$, the induction hypothesis applies to $m$, giving $(f, T) = (\evalAt_Q(f_{m, P}), m P)$. Moreover, by \Cref{thm:miller-fun}(1), $\divop(f_{m, P}) = m[P] - [mP] - (m-1)[0]$, and since $Q \notin \{0, P, mP\}$, we have $\ord_Q(f_{m, P}) = 0$. Because $2m \le n$, $Q \neq \pm(2m P)$, so $g^{\mathrm{exec}}_{mP, mP}(Q) = \evalAt_Q(g_{mP, mP})$ with $\ord_Q(g_{mP, mP}) \ge 0$. By \Cref{lem:eval-ring}(2) and \Cref{thm:miller-fun}(2),
+  \[
+    f_2 = \evalAt_Q(f_{m, P})^2 \cdot \evalAt_Q(g_{mP, mP}) = \evalAt_Q\!\bigl(f_{m, P}^2\,g_{mP, mP}\bigr) = \evalAt_Q(f_{2m, P}), \qquad T_2 = 2m P.
+  \]
+  If $n = 2m$ is even, we are done. If $n = 2m + 1$ is odd, then $Q \neq \pm((2m+1)P)$ gives $g^{\mathrm{exec}}_{2mP, P}(Q) = \evalAt_Q(g_{2mP, P})$ with $\ord_Q(f_{2m, P}) = 0$ and $\ord_Q(g_{2mP, P}) \ge 0$, so multiplying yields $f_2 \cdot g^{\mathrm{exec}}_{2mP, P}(Q) = \evalAt_Q(f_{2m, P} g_{2mP, P}) = \evalAt_Q(f_{2m+1, P})$ and $T_2 + P = (2m+1)P$.
 \end{proof}
 
 \begin{theorem}[Reduced Tate--Lichtenbaum Pairing Well-Definedness and Bilinearity]
   \label{thm:tate}
-  Let $K$ be a finite field of cardinality $q$, $W$ be a smooth affine Weierstrass curve over $K$ with $8 < |W(K)|$, and $n \ge 1$ divide $q - 1$. Then for all $P, P_1, P_2 \in E[n]$ and $Q, Q_1, Q_2, R \in W(K)$:
+  Let $K$ be a finite field of cardinality $q$, $W/K$ be a smooth affine Weierstrass curve with $8 < |W(K)|$, and $n \ge 1$ divide $q - 1$. Then for all $P, P_1, P_2 \in E[n]$ and $Q, Q_1, Q_2, R \in W(K)$:
   \begin{enumerate}[label=(\arabic*),leftmargin=*,itemsep=2pt]
-    \item \emph{Shift-independence:} $\langle P, Q \rangle_n = \evalDiv(f_{n, P}, [Q+S]-[S])^{(q-1)/n}$ for every $S \in W(K)$ with $S, Q + S \notin \{0, P\}$.
-    \item \emph{Triviality on $n E(K)$ and $n$-th root of unity:} $\langle P, n \cdot R \rangle_n = 1$ and $\langle P, Q \rangle_n^n = 1$.
+    \item \emph{Shift-independence:} $\langle P, Q \rangle_n = \evalDiv(f_{n, P}, [Q+S] - [S])^{(q-1)/n}$ for every $S \in W(K)$ with $S, Q + S \notin \{0, P\}$.
+    \item \emph{Triviality on $n W(K)$ and $n$-th root of unity:} $\langle P, n \cdot R \rangle_n = 1$ and $\langle P, Q \rangle_n^n = 1$.
     \item \emph{Bilinearity:} $\langle P_1 + P_2, Q \rangle_n = \langle P_1, Q \rangle_n \langle P_2, Q \rangle_n$ and $\langle P, Q_1 + Q_2 \rangle_n = \langle P, Q_1 \rangle_n \langle P, Q_2 \rangle_n$.
-    \item \emph{Unshifted formula:} Whenever $Q \neq 0$ and $Q \neq P$, $\langle P, Q \rangle_n = \evalAt(Q, f_{n, P})^{(q-1)/n}$.
+    \item \emph{Direct unshifted formula:} Whenever $Q \neq 0$ and $Q \neq P$, $\langle P, Q \rangle_n = \evalAt_Q(f_{n, P})^{(q-1)/n}$.
   \end{enumerate}
 \end{theorem}
 
-\begin{proof}[Proof sketch]
-  Verified as \leanref{tate_pairing_well_defined_and_bilinear} via \leanmod{M4/FieldMapEval.lean} and \leanmod{M4/TatePairing.lean}.
-  The hypothesis $8 < |W(K)|$ guarantees existence of valid shift points in $W(K)$ avoiding up to eight forbidden points across shift-change and bilinearity proofs. Lifting function-field evaluations functorially into $\overline{K}$ (\leanmod{M4/FieldMapEval.lean}), shift-independence and triviality on $n \cdot R$ reduce via \Cref{thm:weil-reciprocity} to $n$-th powers of elements of $K^\times$, which vanish under final exponentiation $(\cdot)^{(q-1)/n}$ by Fermat's theorem $a^{q-1} = 1$. Bilinearity follows identically from \Cref{thm:miller-fun}(1) and Weil reciprocity. For (4), comparing $[Q + S] - [S]$ with $[Q] - [0]$ via the tame-symbol product formula leaves only an infinity factor $(-1)^n$, which is an $n$-th power in $K^\times$ for every $n$ (explicitly the $n$-th power of $-1 \in K^\times$), so final exponentiation $(\cdot)^{(q-1)/n}$ removes it via $((-1)^n)^{(q-1)/n} = (-1)^{q-1} = 1$ by finite-field Fermat.
+\begin{proof}
+  The hypothesis $|W(K)| > 8$ guarantees the existence of shift points $S \in W(K)$ avoiding up to eight forbidden points $\{0, P_1, P_2, P_1+P_2, -Q, P_1-Q, P_2-Q, P_1+P_2-Q\}$ needed across shift-change and bilinearity arguments (while $4$ suffice for a single pairing and $6$ for right-additivity). Throughout, embed $K \hookrightarrow \overline{K}$ and lift divisor evaluations via \Cref{lem:field-map}. Note that for any $u \in K^\times$, Fermat's Little Theorem gives $(u^n)^{(q-1)/n} = u^{q-1} = 1$.
+
+  (1) For any two valid shifts $S_1, S_2 \in W(K)$, set $h := g_{Q, S_2} / g_{Q, S_1} \in K(W)^\times$. Applying \Cref{thm:weil-reciprocity} over $\overline{K}$ to $(f_{n, P}, h)$ and pulling back via \Cref{lem:field-map} yields
+  \[
+    \frac{f_{n, P}([Q + S_1] - [S_1])}{f_{n, P}([Q + S_2] - [S_2])} = \left(\frac{\evalAt_P(h)}{\evalAt_0(h)}\right)^{\!n} \in (K^\times)^n,
+  \]
+  which vanishes upon raising to $(q - 1)/n$.
+
+  (2)--(3) Since $f_{n, P}([Q+S]-[S]) \in K^\times$, raising to $n$ gives $\langle P, Q \rangle_n^n = f_{n, P}([Q+S]-[S])^{q-1} = 1$. For right-additivity, pick $S \in W(K)$ avoiding $\{0, P, -Q_1, P-Q_1, -(Q_1+Q_2), P-(Q_1+Q_2)\}$ and telescope $[Q_1 + Q_2 + S] - [S] = ([Q_1 + S] - [S]) + ([Q_2 + (Q_1 + S)] - [Q_1 + S])$, then apply (1) with shift $Q_1 + S$ on the second factor. In particular $\langle P, nR \rangle_n = \langle P, R \rangle_n^n = 1$. For left-additivity, observe that for $P_1, P_2 \in E[n]$, both $f_{n, P_1+P_2} \cdot g_{P_1, P_2}^n$ and $f_{n, P_1} f_{n, P_2}$ have identical principal divisors and leading coefficient $1$ at infinity, so they are equal in $K(W)$ (via $\overline{K}$ and \Cref{thm:dedekind}(4)). Choosing $S \in W(K)$ avoiding the 8-point bad set, evaluating at $D = [Q+S] - [S]$, and raising to $(q-1)/n$ kills $g_{P_1, P_2}(D)^n \in (K^\times)^n$, proving $\langle P_1 + P_2, Q \rangle_n = \langle P_1, Q \rangle_n \langle P_2, Q \rangle_n$.
+
+  (4) Assume $Q \neq 0$ and $Q \neq P$. If $P = 0$, both sides equal $1$. For $P \neq 0$, pick a valid shift $S \in W(K)$ avoiding $\{0, P, -Q, P - Q\}$ and apply $\tameProd(f_{n, P}, g_{Q, S}) = 1$ over $\overline{K}$ on the support $\{P, 0, Q, S, Q+S\}$:
+  \begin{itemize}[leftmargin=*,itemsep=1pt]
+    \item at $P$: $[f_{n, P}, g_{Q, S}]_P = \evalAt_P(g_{Q, S})^{-n}$;
+    \item at $0$: $\ord_0(f_{n, P}) = -n$, $\ord_0(g_{Q, S}) = -1$, and $\lcInf(f_{n, P}^{-1} / g_{Q, S}^{-n}) = 1$, giving $[f_{n, P}, g_{Q, S}]_0 = (-1)^n$;
+    \item on $\{Q, S, Q+S\}$: the product equals $\evalAt_Q(f_{n, P}) \cdot \evalAt_S(f_{n, P}) / \evalAt_{Q+S}(f_{n, P})$.
+  \end{itemize}
+  Descending via \Cref{lem:field-map} yields
+  \[
+    \evalDiv\bigl(f_{n, P},\, [Q + S] - [S]\bigr) = \evalAt_Q(f_{n, P}) \cdot \bigl(-g_{Q, S}(P)^{-1}\bigr)^n.
+  \]
+  Because $-g_{Q, S}(P)^{-1} \in K^\times$, its $n$-th power (including the $(-1)^n$ factor in every characteristic and parity) vanishes under raising to $(q-1)/n$ by Fermat's Little Theorem, yielding $\langle P, Q \rangle_n = \evalAt_Q(f_{n, P})^{(q-1)/n}$.
 \end{proof}
 
 \begin{theorem}[Signed Single-Loop Ate Power Relation, Bilinearity, and Non-Degeneracy Equivalence]
@@ -300,34 +874,120 @@ All ten theorems are stated over Mathlib's general 5-coefficient affine Weierstr
   \[
     m := \frac{u^k - 1}{r}, \qquad c := \sum_{i=0}^{k-1} u^{k - 1 - i} p^i.
   \]
-  Then for all $Q \in G_2 := \{Q \in E[r] : \pi(Q) = u \cdot Q\}$ and $P \in G_1 := \{P \in W(K) : \pi(P) = P\}$:
+  Then for all $Q \in \G_2 := \{Q \in E[r] : \pi(Q) = u \cdot Q\}$ and $P \in \G_1 := \{P \in W(K) : \pi(P) = P\}$:
   \begin{enumerate}[label=(\arabic*),leftmargin=*,itemsep=2pt]
     \item $\eopt(Q, P)^r = 1$ and $\eopt(Q, P)^c = \langle Q, P \rangle_r^m$.
-    \item If $\gcd(c, r) = 1$, then $\eopt$ is bilinear in both arguments on $G_2 \times G_1$.
+    \item If $\gcd(c, r) = 1$, then $\eopt$ is bilinear in both arguments on $\G_2 \times \G_1$.
     \item If $\gcd(c, r) = \gcd(m, r) = 1$, then $\eopt(Q, P) = 1 \iff \langle Q, P \rangle_r = 1$.
   \end{enumerate}
 \end{theorem}
 
-\begin{proof}[Proof sketch]
-  Verified as \leanref{optimal_ate_pairing_bilinear_and_tate_relation} in \leanmod{M4/OptimalAte.lean} as a signed single-loop Ate theorem (single signed Miller function followed by final exponentiation, without quantifying over multi-term Frobenius combinations or optimal loop-length criteria; \texttt{BLS12-381} specializes to this single-loop case at $u = -\text{0xd201000000010000}$).
-  Extending \Cref{thm:miller-fun} to signed $u \in \Z \setminus \{0\}$ (where $f_{-|u|, Q} = (f_{|u|, Q} v_{|u|Q})^{-1}$), we prove $\divop(f_{u, Q}) = u[Q] - [u \cdot Q] - (u - 1)[0]$, Frobenius equivariance $\evalAt(\pi(P), f_{u, \pi(Q)}) = \evalAt(P, f_{u, Q})^p$, and two exact function-field identities \emph{before} final exponentiation: $f_{u^k, Q} = \prod_{i=0}^{k-1} f_{u, u^i Q}^{u^{k-1-i}}$ and (since $u^k = rm + 1$ and $r Q = 0$) $f_{u^k, Q} = f_{r, Q}^m$. The identity-input cases ($Q = 0 \lor P = 0$) are handled separately first, where both $\eopt(Q, P) = 1$ and $\langle Q, P \rangle_r = 1$ hold directly. When \emph{both} inputs are nonzero ($Q \neq 0$ and $P \neq 0$), induction gives $\pi^i(Q) = u^i Q$ on $G_2$, while $\pi(Q) = uQ$, $\pi(P) = P$, $rQ = 0$, and the B\'ezout identity for $\gcd(u - 1, r) = 1$ force $P \neq a \cdot Q$ for all $a \in \Z$ (using $P \neq 0$ to exclude $a = 0$, so $P$ avoids $\langle Q \rangle$, keeping $\ord_P(f_{u, u^i Q}) = \ord_P(f_{r, Q}) = 0$ and ruling out zero/pole evaluation). Evaluating both exact Miller identities at $P$ gives $\evalAt(P, f_{u, Q})^c = \evalAt(P, f_{r, Q})^m$ prior to raising to $(p^k - 1)/r$, yielding $\eopt(Q, P)^c = \langle Q, P \rangle_r^m$ via \Cref{thm:tate}(4). When $\gcd(c, r) = 1$, raising by a modular inverse $c^{-1} \bmod r$ transfers bilinearity directly from \Cref{thm:tate}(3), and when $\gcd(m, r) = 1$ as well, $\eopt(Q, P) = 1 \iff \langle Q, P \rangle_r = 1$.
+\begin{proof}
+  Note that \Cref{thm:optimal-ate} addresses the signed single-loop Ate construction (evaluating one signed Miller function $f_{u, Q}$ followed by final exponentiation, without quantifying over multi-term Frobenius combinations; for \texttt{BLS12-381}, the Optimal-Ate pairing specializes to this exact single-loop form at $u = -\text{0xd201000000010000}$).
+
+  First, we extend \Cref{thm:miller-fun} to signed indices $a, b \in \Z$. For $u = -s < 0$, $\divop(f_{-s, Q}) = -\divop(f_{s, Q}) - \divop(v_{sQ}) = -(s[Q] - [sQ] - (s-1)[0]) - ([sQ] + [-sQ] - 2[0]) = u[Q] - [uQ] - (u-1)[0]$ and $\lcInf(f_{-s, Q}) = 1$. Comparing principal divisors and leading coefficients at infinity over $\overline{K}$ yields the exact function-field identities
+  \[
+    f_{a+b, Q} = f_{a, Q} \cdot f_{b, Q} \cdot g_{aQ, bQ}, \qquad f_{ab, Q} = f_{a, Q}^b \cdot f_{b, aQ} \qquad (\forall a, b \in \Z).
+  \]
+  Induction on $k \ge 1$ yields $f_{u^k, Q} = \prod_{i=0}^{k-1} f_{u, u^i Q}^{u^{k-1-i}}$. Simultaneously, since $u^k = rm + 1$ and $rQ = 0$, we obtain
+  \begin{equation}
+    \label{eq:ate-ff-id}
+    \prod_{i=0}^{k-1} f_{u, u^i Q}^{\;u^{k-1-i}} = f_{u^k, Q} = f_{rm, Q} \cdot f_{1, Q} \cdot g_{rmQ, Q} = f_{rm, Q} = f_{r, Q}^m \cdot f_{m, rQ} = f_{r, Q}^m.
+  \end{equation}
+  Moreover, because $W$ is defined over $\F_p$, applying \Cref{lem:field-map} to the $p$-power Frobenius $\mathrm{frob}_p : K \to K$ gives $\evalAt_{\pi(P)}(f_{u, \pi(Q)}) = \evalAt_P(f_{u, Q})^p$.
+
+  Now let $Q \in \G_2$ and $P \in \G_1$.
+  \begin{itemize}[leftmargin=*,itemsep=2pt]
+    \item \emph{Identity-input cases ($Q = 0 \lor P = 0$):} By definition $\eopt(Q, P) = 1$, and by \Cref{thm:tate}(3) $\langle Q, P \rangle_r = 1$, so (1) holds trivially.
+    \item \emph{Nonzero inputs ($Q \neq 0$ and $P \neq 0$):} We claim $P \neq a \cdot Q$ for every $a \in \Z$. Indeed, if $P = a Q$, then $(u - 1)P = a(uQ) - aQ = \pi(aQ) - aQ = \pi(P) - P = 0$ and $rP = a(rQ) = 0$; by B{\'e}zout's identity $1 = \alpha(u - 1) + \beta r$ (from $\gcd(u - 1, r) = 1$), $P = \alpha(u - 1)P + \beta r P = 0$, contradicting $P \neq 0$. Consequently, $P$ avoids $\{0\} \cup \langle Q \rangle$, so $\ord_P(f_{u, u^i Q}) = 0$ for all $i$ and $\ord_P(f_{r, Q}) = 0$ (no zero or pole at $P$). On $\G_2$, induction gives $\pi^i(Q) = u^i Q$, so Frobenius equivariance yields $\evalAt_P(f_{u, u^i Q}) = \evalAt_P(f_{u, Q})^{p^i}$. Evaluating \eqref{eq:ate-ff-id} at $P$ prior to final exponentiation yields
+      \[
+        \evalAt_P(f_{u, Q})^c = \prod_{i=0}^{k-1} \evalAt_P(f_{u, Q})^{u^{k-1-i} p^i} = \prod_{i=0}^{k-1} \evalAt_P(f_{u, u^i Q})^{u^{k-1-i}} = \evalAt_P(f_{r, Q})^m.
+      \]
+      Raising both sides to $(p^k - 1)/r$ and invoking \Cref{thm:tate}(4) (valid since $P \neq 0, Q$) gives $\eopt(Q, P)^c = \langle Q, P \rangle_r^m$, while Fermat's Little Theorem gives $\eopt(Q, P)^r = \evalAt_P(f_{u, Q})^{p^k - 1} = 1$, proving (1).
+  \end{itemize}
+  For (2), if $\gcd(c, r) = 1$, pick integers $s, t$ with $c s + r t = 1$; then by (1),
+  \[
+    \eopt(Q, P) = \bigl(\eopt(Q, P)^c\bigr)^s \bigl(\eopt(Q, P)^r\bigr)^t = \langle Q, P \rangle_r^{ms},
+  \]
+  which immediately inherits bilinearity in both arguments from \Cref{thm:tate}(3). For (3), if also $\gcd(m, r) = 1$, pick $\alpha, \beta$ with $m\alpha + r\beta = 1$; then $\eopt(Q, P) = 1 \implies \langle Q, P \rangle_r^m = 1 \implies \langle Q, P \rangle_r = (\langle Q, P \rangle_r^m)^\alpha (\langle Q, P \rangle_r^r)^\beta = 1$, and the converse follows directly from $\eopt(Q, P) = \langle Q, P \rangle_r^{ms}$.
 \end{proof}
 
+% =========================================================================
 \section{Pure Kernel-Verified \texttt{BLS12-381} Evaluation}
 \label{sec:m5}
+% =========================================================================
 
-Let $p = \text{0x1a01\ldots aaab}$ (381-bit), $r = \text{0x73ed\ldots 0001}$ (255-bit), $u = -\text{0xd201000000010000}$ ($|u| = 2^{63} + 2^{62} + 2^{60} + 2^{57} + 2^{48} + 2^{16}$), and $E_{\mathrm{BLS}} : y^2 = x^3 + 4$ be the canonical \texttt{BLS12-381} parameters and generators $(G_1, G_2)$ of IETF CFRG \cite[\S4.2.1]{IETFPairingFriendlyCurves}. For any field $K$ over $\F_p$ carrying tower roots $(\alpha, v, w)$ of $\alpha^2 + 1 = 0$, $v^3 = 1 + \alpha$, $w^2 = v$, let $\towerEval(\alpha, v, w, \mathbf{c}) \in K$ evaluate a length-12 coefficient vector $\mathbf{c} \in \N^{12}$ in the canonical $1 \to 2 \to 6 \to 12$ tower basis.
+We instantiate our framework concretely on \texttt{BLS12-381} \cite[\S4.2.1]{IETFPairingFriendlyCurves}: $E_{\mathrm{BLS}} : y^2 = x^3 + 4$ over $\F_p$, with negative seed $u := -|u|$, $|u| := \text{0xd201000000010000} = 2^{63} + 2^{62} + 2^{60} + 2^{57} + 2^{48} + 2^{16}$, 255-bit subgroup order $r = |u|^4 - |u|^2 + 1$, 381-bit prime field modulus $p = \frac{1}{3}(|u| + 1)^2 r - |u|$, and canonical generators $G_1 = (x_{G_1}, y_{G_1}) \in E_{\mathrm{BLS}}(\F_p)$ and $G_2' = (x_{G_2'}, y_{G_2'}) \in E'_{\mathrm{BLS}}(\F_{p^2})$ (all full hexadecimal values are listed in \Cref{app:bls-vectors}). For any field $K$ with $\F_p$-algebra structure carrying roots $(\alpha, v, w)$ of $\alpha^2 + 1 = 0$, $v^3 = 1 + \alpha$, $w^2 = v$, define the canonical tower evaluation
+\[
+  \towerEval(\alpha, v, w, \mathbf{c}) := \sum_{j=0}^{1} \sum_{i=0}^{2} \bigl(\iota(c_{6j+2i}) + \iota(c_{6j+2i+1})\alpha\bigr)\,v^i\,w^j \in K \qquad (\mathbf{c} \in \N^{12}),
+\]
+where $\iota : \N \to K$ is the natural map through $\F_p$. The untwisted generator on $E_{\mathrm{BLS}}(K)$ is $G_2 := (x_{G_2'}/w^2,\, y_{G_2'}/w^3)$.
+
+\subsection{Balanced Logarithmic-Depth Certificates Without {\normalfont\ttfamily\scriptsize native\_decide}}
+\label{sec:chains}
+
+Evaluating an $N$-step 381-bit arithmetic trace sequentially inside Lean~4's kernel produces call-by-name reduction depth $\Theta(N)$ and prohibitive memory overhead. To keep every proof strictly inside the trusted kernel (\code{rfl}, zero {\normalfont\ttfamily\scriptsize native\_decide}), we represent trace certificates as balanced binary trees (\Cref{fig:arch}, right):
+\[
+  \mathrm{Chain}(\mathrm{Step}, \mathrm{State}) ::= \mathrm{single}(\mathrm{step}) \;\mid\; \mathrm{split}(\mathrm{mid},\, \mathrm{left},\, \mathrm{right}).
+\]
+Given a single-step boolean checker $\mathrm{ok}(s_1, \mathrm{step}, s_2)$, the tree validator checks $\mathrm{left}$ from $s_0$ to $\mathrm{mid}$ and $\mathrm{right}$ from $\mathrm{mid}$ to $s_N$. Structural induction on $\mathrm{Chain}$ transfers soundness of $\mathrm{ok}$ to arbitrary $N$-step traces while capping reduction depth at $\lceil \log_2 N \rceil$. All modular arithmetic checks avoid subtraction by validating $a - b \equiv c \pmod m$ as $a \equiv b + c \pmod m$, and avoid inversions inside the checker by carrying explicit inverse witnesses $u$ checked via $x \cdot u \equiv 1 \pmod m$.
+
+\subsection{Primality Certificates, Tower Irreducibility, and Final Exponentiation}
+
+\begin{lemma}[Unconditional Primality of $r$ and $p$]
+  \label{lem:bls-prime}
+  Both $r$ (255 bits) and $p$ (381 bits) are prime, $r \mid p^{12} - 1$, and for every ring homomorphism $\varphi : \Z/p\Z \to K$ into a field $K$, $G_1$ is nonsingular on $E_{\mathrm{BLS}}(K)$ and satisfies $r \cdot G_1 = 0$.
+\end{lemma}
+
+\begin{proof}
+  \emph{Primality of $r$ (Pocklington \cite{Pocklington14}):} Observe $|u| = 2^{16} \cdot 906349 \cdot 254760293$, so $F := |u|^2 = 2^{32} \cdot 906349^2 \cdot 254760293^2$ divides $r - 1 = |u|^2(|u|^2 - 1)$ and satisfies $r = F^2 - F + 1 < F^2$. Primality of the auxiliary factors $906349$ and $254760293$ is certified by recursive single-factor Pocklington chains with base $a = 2$ from small primes ($1607 \to 906349$ and $359 \to 110573 \to 2653753 \to 63690073 \to 254760293$). For $r$ itself, with witness base $a = 5$ and shared cofactor $M := (r - 1)/(2 \cdot 906349 \cdot 254760293)$, four balanced \code{Chain} certificates compute $g_0 \equiv 5^M \pmod r$ and $g_q \equiv 5^{(r-1)/q} \pmod r$ for $q \in \{2, 906349, 254760293\}$, verifying $g_2^2 \equiv 1 \pmod r$ and explicit modular inverses of $g_q - 1 \pmod r$. If $r$ had a prime factor $\ell \le \sqrt{r}$, reducing modulo $\ell$ forces $F \mid \ord_{\F_\ell^\times}(5) \mid \ell - 1$, giving $F < \ell \implies F^2 < \ell^2 \le r$, contradicting $r < F^2$.
+
+  \emph{Universal $r \cdot G_1 = 0$ and Hasse-free CM-ECPP primality of $p$:} Let $\beta \in \Z/p\Z$ be the primitive cube root of unity listed in \Cref{app:bls-vectors} ($\beta^2 + \beta + 1 \equiv 0 \pmod p$, $\beta - 1$ invertible mod $p$). The CM endomorphism $\varphi_{\mathrm{CM}}(x, y) := (\beta x, y)$ on $E_{\mathrm{BLS}} : y^2 = x^3 + 4$ satisfies the horizontal-line identity $P + \varphi_{\mathrm{CM}}(P) + \varphi_{\mathrm{CM}}^2(P) = 0$ for every affine $P$ with $x \neq 0$. Two balanced 68-step affine scalar-multiplication \code{Chain} certificates ($63$ doublings and $5$ additions each; $136$ steps total), carrying explicit modular inverse and slope witnesses so every step transports along any ring homomorphism $\varphi : \Z/p\Z \to K$, verify $P_1 = |u| \cdot G_1$ and $P_2 = |u| \cdot P_1 = |u|^2 \cdot G_1 = (\beta x_{G_1}, -y_{G_1}) = -\varphi_{\mathrm{CM}}(G_1)$. Consequently $|u|^4 G_1 = \varphi_{\mathrm{CM}}^2(G_1)$, and since $r + |u|^2 = |u|^4 + 1$,
+  \[
+    r \cdot G_1 = (|u|^4 - |u|^2 + 1) G_1 = G_1 + \varphi_{\mathrm{CM}}(G_1) + \varphi_{\mathrm{CM}}^2(G_1) = 0
+  \]
+  over every field $K$ receiving $\varphi : \Z/p\Z \to K$.
+
+  Now suppose for contradiction that $p$ is composite, and let $q := p.\mathrm{minFac}$ be its smallest prime factor, so $q \mid p$ and $q^2 \le p$. Applying the universal order certificate along the reduction map $\Z/p\Z \twoheadrightarrow \F_q$ produces an affine point $G_1 \in E_{\mathrm{BLS}}(\F_q)$ of exact prime order $r$, whence $r \mid |E_{\mathrm{BLS}}(\F_q)|$. Without invoking Hasse's theorem, each $x \in \F_q$ has at most two square roots for $y^2 = x^3 + 4$, giving the elementary bound $|E_{\mathrm{BLS}}(\F_q)| \le 2q + 1$. Thus $r \le 2q + 1$, which implies $(r - 1)^2 \le 4q^2 \le 4p$. Direct arithmetic contradicts this: $(r - 1)^2 \approx 2^{510} \gg 4p \approx 2^{383}$. Hence $p$ is prime. Direct integer division confirms $r \mid p^{12} - 1$.
+\end{proof}
+
+\begin{lemma}[Canonical $\F_{p^{12}}$ Tower Irreducibility and Universal Embedding]
+  \label{lem:bls-tower}
+  Define $\F_2 := \F_p[\alpha_0]/(\alpha_0^2 + 1)$, $\xi_0 := 1 + \alpha_0 \in \F_2$, $\F_6 := \F_2[v_0]/(v_0^3 - \xi_0)$, and $\F_{12} := \F_6[w_0]/(w_0^2 - v_0)$.
+  \begin{enumerate}[label=(\arabic*),leftmargin=*,itemsep=1pt]
+    \item All three defining polynomials $X^2 + 1$ over $\F_p$, $X^3 - \xi_0$ over $\F_2$, and $X^2 - v_0$ over $\F_6$ are irreducible, so $\F_{12}$ is a field of cardinality $p^{12}$ with Frobenius action $\alpha_{12}^{p^6} = \alpha_{12}$, $v_{12}^{p^6} = v_{12}$, and $w_{12}^{p^6} = -w_{12}$.
+    \item For every $\F_p$-algebra field $K$ carrying roots $(\alpha, v, w)$ of $\alpha^2 + 1 = 0$, $v^3 = 1 + \alpha$, $w^2 = v$, there exists a unique $\F_p$-algebra embedding $\mathrm{towerLift} : \F_{12} \hookrightarrow K$ sending $(\alpha_{12}, v_{12}, w_{12}) \mapsto (\alpha, v, w)$.
+  \end{enumerate}
+\end{lemma}
+
+\begin{proof}
+  (1) Because each polynomial is monic of degree $2$ or $3$, irreducibility is equivalent to having no root in its base field.
+  \begin{itemize}[leftmargin=*,itemsep=2pt]
+    \item \emph{Stage 1 ($X^2 + 1$ over $\F_p$):} Since $p \equiv 3 \pmod 4$, $(p - 1)/2$ is odd. If $x^2 = -1$ in $\F_p$, Fermat's Little Theorem gives $1 = x^{p-1} = (-1)^{(p-1)/2} = -1$, contradicting $p > 2$.
+    \item \emph{Non-residuosity of $2$ in $\F_p$:} A single balanced \code{Chain} certificate verifies $c_2 := 2^{(p-1)/6} \bmod p = \beta + 1$ (\Cref{app:bls-vectors}), with $c_2^3 = -1$ and $c_2^2 \neq 1$ (explicit inverse of $c_2^2 - 1$). Thus $2^{(p-1)/2} = c_2^3 = -1 \neq 1$ (so $2$ is not a square in $\F_p$) and $2^{(p-1)/3} = c_2^2 \neq 1$ (so $2$ is not a cube in $\F_p$).
+    \item \emph{Stage 2 ($X^3 - \xi_0$ over $\F_2$):} Writing $y = a + b\alpha_0 \in \F_2$, taking $\F_2/\F_p$-norms shows that $y^2 = 1 + \alpha_0$ implies $(a^2 + b^2)^2 = (a^2 - b^2)^2 + (2ab)^2 = 1^2 + 1^2 = 2$ (impossible) and $y^3 = 1 + \alpha_0$ implies $(a^2 + b^2)^3 = (a^3 - 3ab^2)^2 + (3a^2 b - b^3)^2 = 1^2 + 1^2 = 2$ (impossible). Thus $\xi_0$ is neither a square nor a cube in $\F_2$, so $X^3 - \xi_0$ is irreducible over $\F_2$.
+    \item \emph{Stage 3 ($X^2 - v_0$ over $\F_6$):} Suppose $z^2 = v_0$ for $z \in \F_6$, and write $s := z^3 = c_0 + c_1 v_0 + c_2 v_0^2 \in \F_6$. Then $s^2 = (z^2)^3 = v_0^3 = \xi_0$. Equating coefficients of $1, v_0, v_0^2$ yields
+      \[
+        c_0^2 + 2 c_1 c_2 \xi_0 = \xi_0, \qquad 2 c_0 c_1 + c_2^2 \xi_0 = 0, \qquad c_1^2 + 2 c_0 c_2 = 0.
+      \]
+      If $c_2 = 0$, the third equation gives $c_1 = 0$ and the first gives $c_0^2 = \xi_0$, impossible. If $c_2 \neq 0$, eliminating $2 c_0 c_1 c_2$ via $c_1(c_1^2 + 2 c_0 c_2) - c_2(2 c_0 c_1 + c_2^2 \xi_0) = 0$ yields $c_1^3 = c_2^3 \xi_0$, i.e., $(c_1/c_2)^3 = \xi_0$, impossible. Hence $X^2 - v_0$ is irreducible over $\F_6$.
+  \end{itemize}
+  Power bases give $|\F_{12}| = p^{12}$. Since $p \equiv 3 \pmod 4$, $\alpha_0^p = -\alpha_0$ and $\xi_0^{p+1} = (1+\alpha_0)(1-\alpha_0) = 2$, so $w_{12}^{p^2} = (w_{12}^6)^{(p+1)(p-1)/6} w_{12} = 2^{(p-1)/6} w_{12} = c_2 w_{12}$, whence $w_{12}^{p^6} = c_2^3 w_{12} = -w_{12}$, while $\alpha_{12}^{p^6} = \alpha_{12}$ and $v_{12}^{p^6} = v_{12}$.
+
+  (2) Three nested applications of the universal property of polynomial quotient rings lift $\F_p \to \F_2 \to \F_6 \to \F_{12}$ uniquely into $K$ sending $(\alpha_{12}, v_{12}, w_{12}) \mapsto (\alpha, v, w)$; because $\F_{12}$ is a field, any ring homomorphism out of it is injective.
+\end{proof}
 
 \begin{theorem}[Pure Kernel-Verified Concrete \texttt{BLS12-381} Optimal-Ate Evaluation]
   \label{thm:bls12381}
+  With the exact \texttt{BLS12-381} parameters $p, r, |u|, G_1, G_2$, Miller vector $\mathbf{c}_{\mathrm{miller}}$, and pairing vector $\mathbf{c}_{\mathrm{pairing}}$ of \Cref{app:bls-vectors}:
   \begin{enumerate}[label=(\arabic*),leftmargin=*,itemsep=2pt]
     \item $p$ and $r$ are prime, and $r \mid p^{12} - 1$.
     \item There exists an $\F_p$-extension field $K$ carrying roots $(\alpha, v, w)$ of $\alpha^2 + 1 = 0$, $v^3 = 1 + \alpha$, $w^2 = v$.
     \item Universally for \emph{every} field $K$ with $\F_p$-algebra structure and roots $(\alpha, v, w)$ of those tower equations, the canonical generators $G_1, G_2 \in E_{\mathrm{BLS}}(K)$ are nonsingular, satisfy $r \cdot G_1 = 0$ and $r \cdot G_2 = 0$, and with $f := \mathrm{millerLoopExec}(E_{\mathrm{BLS}}, |u|, G_2, G_1)$ and $e := f^{(p^{12} - 1)/r}$:
       \begin{itemize}[leftmargin=1.5em,itemsep=1pt]
-        \item $(\mathrm{millerLoopAux}(E_{\mathrm{BLS}}, G_2, G_1, |u|)).2 = |u| \cdot G_2$;
-        \item $f = \towerEval(\alpha, v, w, \mathbf{c}_{\mathrm{miller}})$ and $e = \towerEval(\alpha, v, w, \mathbf{c}_{\mathrm{pairing}})$ (\texttt{py\_ecc} $|u|$-loop convention);
-        \item $e^{-1} = \towerEval(\alpha, v, -w, \mathbf{c}_{\mathrm{pairing}}) = \eopt(E_{\mathrm{BLS}}, -|u|, r, p^{12}, G_2, G_1)$ (matching the negative-seed IETF CFRG \cite[App.~B]{IETFPairingFriendlyCurves} \texttt{BLS12\_381} vector);
+        \item $(\mathrm{millerLoopAux}(E_{\mathrm{BLS}}, G_2, G_1, |u|))_2 = |u| \cdot G_2$;
+        \item $f = \towerEval(\alpha, v, w, \mathbf{c}_{\mathrm{miller}})$ and $e = \towerEval(\alpha, v, w, \mathbf{c}_{\mathrm{pairing}})$ (\code{py\_ecc} positive-$|u|$ convention);
+        \item $e^{-1} = \towerEval(\alpha, v, -w, \mathbf{c}_{\mathrm{pairing}}) = \eopt(E_{\mathrm{BLS}}, -|u|, r, p^{12}, G_2, G_1)$ (matching the negative-seed IETF CFRG \cite[App.~B]{IETFPairingFriendlyCurves} \code{BLS12\_381} vector);
         \item $e \neq 1$, $e^r = 1$, and concrete bilinearity holds:
           \[
             \mathrm{millerLoopExec}(E_{\mathrm{BLS}}, |u|, G_2, 2 G_1)^{\frac{p^{12}-1}{r}} = e^2 = \mathrm{millerLoopExec}(E_{\mathrm{BLS}}, |u|, 2 G_2, G_1)^{\frac{p^{12}-1}{r}}.
@@ -336,74 +996,176 @@ Let $p = \text{0x1a01\ldots aaab}$ (381-bit), $r = \text{0x73ed\ldots 0001}$ (25
   \end{enumerate}
 \end{theorem}
 
-\begin{proof}[Proof sketch]
-  Verified as \leanref{bls12381_concrete_optimal_ate_evaluation} across \leanmod{M5/Chain.lean}, \leanmod{M5/PrimeCert.lean}, \leanmod{M5/TowerField.lean}, \leanmod{M5/Fp12Arith.lean}, \leanmod{M5/MillerCert.lean}, \leanmod{M5/FinalExpCert.lean}, and \leanmod{M5/TransportAndAte.lean} with zero \texttt{native\_decide}:
-  \begin{enumerate}[leftmargin=*,itemsep=2pt]
-    \item \emph{Balanced logarithmic-depth kernel certificates (\leanmod{M5/Chain.lean}):} A binary tree \leanref{Chain} splits sequential $N$-step arithmetic traces at explicit intermediate states, reducing kernel call-by-name reduction depth from $O(N)$ to $O(\log N)$ so every 381-bit arithmetic check reduces via pure kernel \texttt{rfl}.
-    \item \emph{Unconditional primality of $r$ and $p$ (\leanmod{M5/PrimeCert.lean}):} Primality of 255-bit $r$ is certified via Pocklington's criterion using $F := |u|^2 = 2^{32}\cdot 906349^2 \cdot 254760293^2 > \sqrt{r}$ ($F \mid r - 1$). Primality of 381-bit $p$ is certified via a 136-step affine scalar-multiplication \leanref{Chain} proving $|u|^2 \cdot G_1 = (\beta x_{G_1}, -y_{G_1})$ for the CM cube root $\beta \in \F_p$; over $\Z/q\Z$ for $q := p.\mathrm{minFac}$, $P + \phi_{\mathrm{CM}}(P) + \phi_{\mathrm{CM}}^2(P) = 0$ yields $r \cdot G_1 = 0$ with $G_1 \neq 0$, forcing $r \mid |E_{\mathrm{BLS}}(\Z/q\Z)| \le 2q + 1$, whereas a composite $p$ would give $q \le \sqrt{p}$ and contradict $r^2 > 4p + 4\sqrt{p} + 1$.
-    \item \emph{Canonical $\F_{p^{12}}$ tower and universal transport (\leanmod{M5/TowerField.lean}):} Constructs $\F_2 := \mathrm{AdjoinRoot}(X^2 + 1)$, $\F_6 := \mathrm{AdjoinRoot}(X^3 - (1 + \alpha_0))$, and $\F_{12} := \mathrm{AdjoinRoot}(X^2 - v_0)$, certifying irreducibility of all three defining polynomials in \leanmod{M5/TowerField.lean} (establishing the tower-root existence clause of \Cref{thm:bls12381}(2)): first, \leanref{irreducible_polyF2} proves $-1$ is not a square in $\F_p$ (\leanref{neg_one_not_sq_fp}) from the oddness of $(p - 1)/2$ and finite-field Fermat; next, the balanced kernel witness $c_2 = 2^{(p-1)/6} \bmod p$ ($c_2^3 = -1$, $c_2^2 \neq 1$) proves $2$ is neither a square nor a cube in $\F_p$, from which norm arguments on $1 + \alpha_0$ certify irreducibility of $X^3 - (1 + \alpha_0)$ over $\F_2$ and $X^2 - v_0$ over $\F_6$, establishing $|\F_{12}| = p^{12}$, Frobenius action on $(\alpha_{12}, v_{12}, w_{12})$, and the universal $\F_p$-algebra embedding \leanref{towerLift} $\F_{12} \hookrightarrow K$ into any field $K$ carrying roots $(\alpha, v, w)$.
-    \item \emph{63-bit Miller loop and Hayashida--Hayasaka--Teruya final exponentiation (\leanmod{M5/Fp12Arith.lean}, \leanmod{M5/MillerCert.lean}, \leanmod{M5/FinalExpCert.lean}):} Four balanced \leanref{Chain} certificates (15--16 steps each) certify the cleared-denominator 63-bit Miller loop yielding $f = \towerEval(\alpha_{12}, v_{12}, w_{12}, \mathbf{c}_{\mathrm{miller}})$ and accumulator $|u| \cdot G_2$ (from which $\pi(G_2) = (-|u|) \cdot G_2$ and $r \cdot G_2 = 0$ follow via the $\pi^2$-CM relation). Five balanced \leanref{Chain} certificates then verify $e = f^{(p^{12}-1)/r} = \towerEval(\alpha_{12}, v_{12}, w_{12}, \mathbf{c}_{\mathrm{pairing}})$ via the Hayashida--Hayasaka--Teruya \cite{HayashidaHayasakaTeruya2020} cyclotomic factorization, alongside $e \neq 1$, $e^r = 1$, and $e^{-1} = e^{p^6} = \towerEval(\alpha_{12}, v_{12}, -w_{12}, \mathbf{c}_{\mathrm{pairing}})$.
-    \item \emph{Convention reconciliation and functorial transport (\leanmod{M5/TransportAndAte.lean}):} Since $f_{-|u|, G_2} = (f_{|u|, G_2} \cdot v_{|u|G_2})^{-1}$ and $v_{|u|G_2}(G_1) \in \F_{p^6}^\times$ is killed by the easy part $p^6 - 1$ of final exponentiation, \Cref{thm:miller-exec} gives
-      \[ \eopt(E_{\mathrm{BLS}}, -|u|, r, p^{12}, G_2, G_1) = e^{-1} = \towerEval(\alpha_{12}, v_{12}, -w_{12}, \mathbf{c}_{\mathrm{pairing}}), \]
-      reconciling the \texttt{py\_ecc} positive-$|u|$ vector $e$ with the IETF CFRG \cite[App.~B]{IETFPairingFriendlyCurves} negative-seed vector $e^{-1}$. Certifying $\gcd(u - 1, r) = \gcd(c, r) = 1$ invokes \Cref{thm:optimal-ate}(2) for concrete bilinearity on $(G_2, 2G_1)$ and $(2G_2, G_1)$, and \leanref{towerLift} transports all clauses functorially to every field $K$.
-  \end{enumerate}
+\begin{proof}
+  Parts (1) and (2) are established by \Cref{lem:bls-prime,lem:bls-tower} (taking $K := \F_{12}$). We first prove all clauses of (3) on the canonical tower $\F_{12}$ and then transport them universally to every field $K$.
+
+  \emph{Step 1: Cleared-denominator 63-doubling Miller loop, $\pi(G_2) = -|u| G_2$, and $r G_2 = 0$.}
+  Direct $\F_2$ arithmetic verifies $G_2' \in E'_{\mathrm{BLS}}(\F_2)$ ($y'^2 = x'^3 + 4\xi_0$) with $2y' \neq 0$, so $G_2 = (x'/w_{12}^2, y'/w_{12}^3)$ is nonsingular on $E_{\mathrm{BLS}}(\F_{12})$. For each doubling or addition step on the twist $E'_{\mathrm{BLS}}(\F_2)$ with slope $\lambda'$, scaling both line and vertical evaluations by $w_{12}^3$ eliminates denominators:
+  \[
+    w_{12}^3\,\ell^{\mathrm{exec}}(G_1) = (\lambda' x_1' - y_1') - (\lambda' x_{G_1}) v_{12} + y_{G_1} v_{12} w_{12}, \qquad
+    w_{12}^3\,v^{\mathrm{exec}}(G_1) = -x_3' w_{12} + x_{G_1} v_{12} w_{12},
+  \]
+  where the latter is unconditionally nonzero since $x_{G_1} \not\equiv 0 \pmod p$ and $\{1, v_{12}, v_{12}^2\} \cdot \{1, w_{12}\}$ is an $\F_2$-basis of $\F_{12}$. Maintaining the accumulated fraction $f = \mathrm{num}/\mathrm{den} \in \F_{12}$ in subtraction-free Karatsuba $\F_{p^{12}}$ arithmetic avoids all $\F_{12}$ inversions. Four balanced \code{Chain} certificates cover the 63 doublings (and 5 additions) of $|u| = \text{0xd201000000010000}$ across four 15--16-bit stages ($1 \to \text{0xd201} \to \text{0xd2010000} \to \text{0xd20100000001} \to |u|$), concluding with $\mathrm{den} \cdot \towerEval(\mathbf{c}_{\mathrm{miller}}) = \mathrm{num}$, which certifies $f = \towerEval(\alpha_{12}, v_{12}, w_{12}, \mathbf{c}_{\mathrm{miller}})$ and accumulator $T = |u| \cdot G_2$.
+
+  From the already-computed accumulator $|u| \cdot G_2$ (with zero additional curve operations), certifying the Frobenius constant $\gamma := \xi_0^{(p-1)/6} \in \F_2$ (giving $w_{12}^p = \gamma w_{12}$) and verifying $\gamma^2 x(|u| G_2') = \overline{x_{G_2'}}$ and $\gamma^3(-y(|u| G_2')) = \overline{y_{G_2'}}$ in $\F_2$ yields $\pi(G_2) = -|u| \cdot G_2$. Applying $\pi$ a second time gives $\pi^2(G_2) = |u|^2 G_2$; simultaneously, $w_{12}^{p^2} = c_2 w_{12}$ yields $\pi^2(G_2) = (c_2^{-2} x'/w_{12}^2,\, c_2^{-3} y'/w_{12}^3) = (\beta' x(G_2), -y(G_2))$ where $\beta' := c_2^4 = -c_2$ is a primitive cube root of unity in $\F_p$. Hence $|u|^2 G_2 = -\varphi_{\mathrm{CM}, \beta'}(G_2)$, and the horizontal-line CM identity together with $r + |u|^2 = |u|^4 + 1$ proves $r \cdot G_2 = 0$.
+
+  \emph{Step 2: Inversion-free Hayashida--Hayasaka--Teruya final exponentiation.}
+  Set $E := (p^{12} - 1)/r$ and $q_3 := (|u| + 1)/3 \in \N$. Since $p + |u| = q_3(|u| + 1) r$, exact integer algebra \cite{HayashidaHayasakaTeruya2020} yields
+  \[
+    E = (p^6 - 1)(p^2 + 1) \cdot \Bigl(q_3(|u| + 1)(p - |u|)(p^2 + |u|^2 - 1) + 1\Bigr).
+  \]
+  We verify $e := f^E = \towerEval(\alpha_{12}, v_{12}, w_{12}, \mathbf{c}_{\mathrm{pairing}})$ without a single $\F_{12}$ inversion using Frobenius maps $\pi, \pi^2, \pi^6$ and five balanced \code{Chain} exponentiations:
+  \begin{align*}
+    f_0 \cdot f = f^{p^6} &\implies f_0 = f^{p^6 - 1}, \qquad f_1 = f_0^{p^2} \cdot f_0 = f^{(p^6 - 1)(p^2 + 1)}, \\
+    g_1 &= f_1^{q_3} \;\;(\text{Chain 1}), \qquad g_2 = g_1^{|u|} \cdot g_1 = f_1^{q_3(|u|+1)} \;\;(\text{Chain 2}), \\
+    g_3 \cdot g_2^{|u|} = g_2^p &\implies g_3 = g_2^{p - |u|} \;\;(\text{Chain 3}), \\
+    g_4 \cdot g_3 = (g_3^{|u|})^{|u|} \cdot g_3^{p^2} &\implies g_4 = g_3^{p^2 + |u|^2 - 1} \;\;(\text{Chains 4--5}),
+  \end{align*}
+  and finally $e = g_4 \cdot f_1 = f^E$. Checking invertibility of the constant coordinates mod $p$ establishes $f \neq 0$ and $e \neq 1$; Fermat's theorem on $\F_{12}^\times$ gives $e^r = f^{p^{12}-1} = 1$; and since $(p^{12} - 1) \mid E(p^6 + 1)$, \Cref{lem:bls-tower}(1) yields $e^{-1} = e^{p^6} = \towerEval(\alpha_{12}, v_{12}, -w_{12}, \mathbf{c}_{\mathrm{pairing}})$.
+
+  \emph{Step 3: Convention reconciliation and concrete bilinearity.}
+  For any nonzero $Q \in \G_2$ ($\pi Q = -|u| Q$, $rQ = 0$) and nonzero $P \in \G_1$ ($\pi P = P$), since $u = -|u| < 0$ we have $f_{-|u|, Q} = (f_{|u|, Q} \cdot v_{|u| Q})^{-1}$. Direct algebra gives $r - (u - 1)(u^3 + u^2) = 1$, so $\gcd(u - 1, r) = 1$, ensuring $P \notin \{0\} \cup \langle Q \rangle$ (as in \Cref{thm:optimal-ate}). Thus \Cref{thm:miller-exec} gives $\evalAt_P(f_{|u|, Q}) = \mathrm{millerLoopExec}(|u|, Q, P)$ and $v := \evalAt_P(v_{|u| Q}) = x_P - x_{|u| Q} \neq 0$. Crucially, $r(|u|^2 + 1) = |u|^6 + 1 = (-|u|)^6 + 1$ implies $\pi^6(|u| Q) = (-|u|)^6(|u| Q) = -(|u| Q)$, so $x_{|u| Q}^{p^6} = x_{|u| Q}$; since also $x_P^{p^6} = x_P$, we have $v^{p^6} = v$, i.e., $v \in \F_{p^6}^\times$. Because $(p^6 - 1) \mid E$, $v^E = 1$, yielding
+  \begin{multline}
+    \label{eq:conv-reconcile}
+    \eopt(E_{\mathrm{BLS}}, -|u|, r, p^{12}, Q, P) = \bigl(\mathrm{millerLoopExec}(E_{\mathrm{BLS}}, |u|, Q, P) \cdot v\bigr)^{-E} \\
+    = \Bigl(\mathrm{millerLoopExec}(E_{\mathrm{BLS}}, |u|, Q, P)^E\Bigr)^{-1}.
+  \end{multline}
+  Specializing to $(G_2, G_1)$ reconciles the \code{py\_ecc} positive-$|u|$ output $e$ with the negative-seed IETF CFRG \cite[App.~B]{IETFPairingFriendlyCurves} value $\eopt = e^{-1} = \towerEval(\alpha_{12}, v_{12}, -w_{12}, \mathbf{c}_{\mathrm{pairing}})$. Furthermore, $W.\Delta = -6912 \neq 0$ in $\F_p$, $|E_{\mathrm{BLS}}(\F_{12})| \ge r > 8$, $r \mid u^{12} - 1$, $\gcd(u - 1, r) = 1$, and since $p \equiv u \pmod r$, $c = \sum_{i=0}^{11} u^{11-i} p^i \equiv 12 u^{11} \not\equiv 0 \pmod r$, so $\gcd(c, r) = 1$. Invoking \Cref{thm:optimal-ate}(2) together with \eqref{eq:conv-reconcile} and taking inverses immediately proves concrete bilinearity on $(G_2, 2G_1)$ and $(2G_2, G_1)$ without any additional Miller loop certificates.
+
+  \emph{Step 4: Universal functorial transport.}
+  For any field $K$ over $\F_p$ carrying roots $(\alpha, v, w)$, the embedding $\varphi := \mathrm{towerLift} : \F_{12} \hookrightarrow K$ of \Cref{lem:bls-tower}(2) preserves nonsingularity, point addition, \code{millerLoopAux}, \code{millerLoopExec}, \code{towerEval}, and \code{optimalAtePairing} (by \Cref{lem:field-map}), transporting every clause of (3) verbatim from $\F_{12}$ to $K$.
 \end{proof}
 
-\paragraph{Computable \texttt{Fp12Exec} and live \texttt{\#eval} execution.}
-The companion module \leanmod{EcPairingsMiller/ExecutableBLS12381.lean} (523 lines) equips a concrete tower type \leanref{Fp12Exec} isomorphic to $\F_{12}$ with a computable \texttt{Field} instance and $O(\log e)$ binary exponentiation, allowing the \leanmod{Challenge.lean} functions \leanref{millerLoopExec} and \texttt{\^{} bls12381\_finalExp} to run live via \texttt{\#eval} on $(G_2, G_1)$, $(G_2, 2G_1)$, and $(2G_2, G_1)$ (~11~s total, confirming every equality against $\mathbf{c}_{\mathrm{miller}}$ and $\mathbf{c}_{\mathrm{pairing}}$).
+\paragraph{Computable tower realization and live execution.}
+In addition to the abstract quotient-ring tower $\F_{12}$, we construct a fully computable tower type \code{Fp12Exec} over $\Z/p\Z$ with explicit algebraic inversion formulas in $\F_{p^2}$ (via norm $a_0^2 + a_1^2 \neq 0$), $\F_{p^6}$ (via cubic adjugate), and $\F_{p^{12}}$ (via $c_0^2 - v c_1^2 \neq 0$), equipped with $O(\log e)$ binary exponentiation. Proving an injective embedding $\mathrm{Fp12Exec} \hookrightarrow \F_{12}$ pulls back all field axioms cleanly and instantiates \Cref{thm:bls12381}(3) directly on \code{Fp12Exec}, enabling live \code{\#eval} execution of \Cref{alg:miller} and final exponentiation on $(G_2, G_1)$, $(G_2, 2G_1)$, and $(2G_2, G_1)$ in $\approx 11$\,s, confirming every coordinate against $\mathbf{c}_{\mathrm{miller}}$ and $\mathbf{c}_{\mathrm{pairing}}$.
 
-\section{Formal Verification Architecture and Methodology}
+% =========================================================================
+\section{Mechanized Verification in Lean~4 and Scope Boundaries}
 \label{sec:verification}
+% =========================================================================
 
-The development spans 34 Lean~4 modules totaling 18,270 lines under Lean \texttt{v4.35.0} + Mathlib. All ten theorem statements reside in the standalone Mathlib-only specification \leanmod{Challenge.lean} (281 lines, 23.3~KiB, zero custom \texttt{structure}/\texttt{inductive}/\texttt{class} declarations), mirrored verbatim in \leanmod{EcPairingsMiller/Defs.lean}, and publicly re-exported by \leanmod{Solution.lean} (\Cref{tab:lean-map}).
+All ten theorems above are machine-checked in Lean~4 (\code{v4.35.0} + Mathlib) across 34 modules totaling 18,270 lines of code. All theorem statements and core definitions reside in a standalone Mathlib-only specification file \leanmod{Challenge.lean} (zero custom data structures beyond Mathlib's \code{WeierstrassCurve.Affine}), exported with complete proofs by \leanmod{Solution.lean} (\Cref{tab:lean-map}).
 
 \begin{table}[t]
   \centering
   \footnotesize
   \setlength{\tabcolsep}{4pt}
-  \renewcommand{\leanref}[1]{{\ttfamily\scriptsize\nolinkurl{#1}}}
-  \renewcommand{\leanmod}[1]{{\ttfamily\scriptsize\nolinkurl{#1}}}
   \newcolumntype{M}[1]{>{\raggedright\arraybackslash}p{#1}}
-  \begin{tabular}{@{}cM{5.7cm}M{3.4cm}M{5.2cm}@{}}
+  \renewcommand{\leanref}[1]{{\normalfont\ttfamily\scriptsize #1}}
+  \renewcommand{\leanmod}[1]{{\normalfont\ttfamily\scriptsize #1}}
+  \begin{tabular}{@{}cM{5.4cm}M{3.2cm}M{5.8cm}@{}}
     \toprule
-    \textbf{Thm.} & \textbf{Lean Declaration (\texttt{EcPairingsMiller.*})} & \textbf{Entry Module} & \textbf{Key Proof Modules} \\
+    \textbf{Thm.} & \textbf{Lean Declaration (\texttt{EcPairingsMiller.*})} & \textbf{Entry Module} & \textbf{Proof Modules} \\
     \midrule
-    \ref{thm:dedekind} & \leanref{coordinateRing_isDedekindDomain_and_principal_deg_zero} & \leanmod{M1_Divisors} & \leanmod{M1/Dedekind, M1/Valuations, M1/PrincipalDivisors} \\
-    \ref{thm:line-divisors} & \leanref{line_and_vertical_divisor_group_law} & \leanmod{M1_Divisors} & \leanmod{M1/LineDivisors} \\
-    \ref{thm:weil-reciprocity} & \leanref{weil_reciprocity} & \leanmod{M2_WeilReciprocity} & \leanmod{M2/EvalAt, M2/TameSymbol, M2/NormReciprocity} \\
-    \ref{thm:miller-fun} & \leanref{miller_function_divisor_existence} & \leanmod{M3_WeilPairing} & \leanmod{M3/MillerDivisors} \\
-    \ref{thm:weil-basic} & \leanref{weil_pairing_well_defined_bilinear_alternating} & \leanmod{M3_WeilPairing} & \leanmod{M3/WeilBasic} \\
-    \ref{thm:weil-nondeg} & \leanref{weil_pairing_nondegenerate} & \leanmod{M3_WeilPairing} & \leanmod{M3/Translation, M3/Endomorphisms, M3/Parallelogram, M3/GaloisDescent, M3/NonDegeneracy} \\
-    \ref{thm:miller-exec} & \leanref{executable_miller_loop_eq_divisor_function} & \leanmod{M4_MillerAndAte} & \leanmod{M4/MillerExec} \\
-    \ref{thm:tate} & \leanref{tate_pairing_well_defined_and_bilinear} & \leanmod{M4_MillerAndAte} & \leanmod{M4/FieldMapEval, M4/TatePairing} \\
-    \ref{thm:optimal-ate} & \leanref{optimal_ate_pairing_bilinear_and_tate_relation} & \leanmod{M4_MillerAndAte} & \leanmod{M4/OptimalAte} \\
-    \ref{thm:bls12381} & \leanref{bls12381_concrete_optimal_ate_evaluation} & \leanmod{M5_BLS12381Concrete} & \leanmod{M5/Chain, M5/PrimeCert, M5/TowerField, M5/Fp12Arith, M5/MillerCert, M5/FinalExpCert, M5/TransportAndAte} \\
+    \ref{thm:dedekind} & \leanref{coordinateRing\_isDedekindDomain\_and\_} \leanref{principal\_deg\_zero} & \leanmod{M1\_Divisors} & \leanmod{M1/\{Dedekind, Valuations, PrincipalDivisors\}} \\
+    \ref{thm:line-divisors} & \leanref{line\_and\_vertical\_divisor\_group\_law} & \leanmod{M1\_Divisors} & \leanmod{M1/LineDivisors} \\
+    \ref{thm:weil-reciprocity} & \leanref{weil\_reciprocity} & \leanmod{M2\_WeilReciprocity} & \leanmod{M2/\{EvalAt, TameSymbol, NormReciprocity\}} \\
+    \ref{thm:miller-fun} & \leanref{miller\_function\_divisor\_existence} & \leanmod{M3\_WeilPairing} & \leanmod{M3/MillerDivisors} \\
+    \ref{thm:weil-basic} & \leanref{weil\_pairing\_well\_defined\_bilinear\_} \leanref{alternating} & \leanmod{M3\_WeilPairing} & \leanmod{M3/WeilBasic} \\
+    \ref{thm:weil-nondeg} & \leanref{weil\_pairing\_nondegenerate} & \leanmod{M3\_WeilPairing} & \leanmod{M3/\{Translation, Endomorphisms, Parallelogram, GaloisDescent, NonDegeneracy\}} \\
+    \ref{thm:miller-exec} & \leanref{executable\_miller\_loop\_eq\_divisor\_} \leanref{function} & \leanmod{M4\_MillerAndAte} & \leanmod{M4/MillerExec} \\
+    \ref{thm:tate} & \leanref{tate\_pairing\_well\_defined\_and\_} \leanref{bilinear} & \leanmod{M4\_MillerAndAte} & \leanmod{M4/\{FieldMapEval, TatePairing\}} \\
+    \ref{thm:optimal-ate} & \leanref{optimal\_ate\_pairing\_bilinear\_and\_} \leanref{tate\_relation} & \leanmod{M4\_MillerAndAte} & \leanmod{M4/OptimalAte} \\
+    \ref{thm:bls12381} & \leanref{bls12381\_concrete\_optimal\_ate\_} \leanref{evaluation} & \leanmod{M5\_BLS12381Concrete} & \leanmod{M5/\{Chain, PrimeCert, TowerField, Fp12Arith, MillerCert, FinalExpCert, TransportAndAte\}} \\
     \bottomrule
   \end{tabular}
-  \caption{Mapping between paper theorems and machine-checked Lean~4 declarations.}
+  \caption{One-to-one mapping between paper theorems and machine-checked Lean~4 declarations.}
   \label{tab:lean-map}
 \end{table}
 
-\paragraph{Trust base and mechanical verification.}
-All 34 modules compile under \texttt{lake build --wfail} with zero errors and zero warnings, zero \texttt{sorry}, zero \texttt{admit}, zero custom axioms, and zero \texttt{native\_decide}. Running \texttt{\#print axioms} on all ten theorems reports strictly Lean's three standard axioms (\texttt{propext}, \texttt{Classical.choice}, \texttt{Quot.sound}). We verified all ten declarations locally against \leanmod{Challenge.lean} via multi-kernel \texttt{lake comparator --paranoid} across six independent type-checking kernels (\texttt{Lean paranoid}, \texttt{lean4lean}, \texttt{nanoda}, \texttt{con-leche}, \texttt{con-ron}, and \texttt{Lean default}).
-
-\paragraph{Methodology and AI attribution.}
+\paragraph{Trust base and mechanical checks.}
+The full repository compiles with zero errors and zero warnings under \code{lake build --wfail}, containing zero \code{sorry}, zero \code{admit}, zero custom axioms, and zero {\normalfont\ttfamily\scriptsize native\_decide}. Inspecting \code{\#print axioms} across all ten theorems reports strictly Lean's three standard axioms (\code{propext}, \code{Classical.choice}, \code{Quot.sound}), and all declarations pass independent multi-kernel type-checking against \leanmod{Challenge.lean}.
 \ifanonymous
-  Problem formulation, architectural decomposition, theorem specification, literature and convention alignment, and final review were led by the author, using AI-assisted Lean~4 proving, certificate engineering, and independent cross-model audit tools under author direction. Every theorem is mechanically checked by the Lean~4 kernel and multi-kernel Comparator. Artifact links will be restored upon de-anonymization.
+  Artifact links will be restored upon de-anonymization.
 \else
-  Problem formulation, architectural decomposition, theorem specification, literature and convention alignment, and final technical review were led by Saurabh Kumar, using AI-assisted Lean~4 proving, logarithmic-depth certificate engineering, and cross-model audit tools (Antigravity / Gemini and Claude Code / Opus) under author direction. Every theorem is independently verified by the Lean~4 kernel and multi-kernel Comparator. The complete formalization is archived at \url{https://github.com/sorukumar/ec-pairings-miller-lean}.
+  The complete Lean~4 development is publicly available at \url{https://github.com/sorukumar/ec-pairings-miller-lean}.
 \fi
 
-\section{Scope Boundaries and Modeling Assumptions}
-\label{sec:scope}
-
-Four explicit boundaries define the scope of the formalized theorems:
-\begin{enumerate}[leftmargin=*,itemsep=3pt]
-  \item \textbf{Algebraic closure and shift hypotheses:} The degree-zero/constancy clauses of \Cref{thm:dedekind}, Weil reciprocity (\Cref{thm:weil-reciprocity}), and Weil pairing theory (\Cref{thm:weil-basic,thm:weil-nondeg}) assume $K$ is algebraically closed (with $\charK K \nmid n$ for \Cref{thm:weil-basic,thm:weil-nondeg}); \Cref{thm:tate,thm:optimal-ate} assume $8 < |W(K)|$ over finite fields so shift points avoiding up to eight forbidden points exist in $W(K)$.
-  \item \textbf{Non-degeneracy of the reduced Tate pairing:} General Galois-cohomological non-degeneracy of the reduced Tate pairing over arbitrary finite fields is outside scope. Instead, \Cref{thm:optimal-ate}(3) proves exact equivalence $\eopt(Q, P) = 1 \iff \langle Q, P \rangle_r = 1$ under $\gcd(c, r) = \gcd(m, r) = 1$, and \Cref{thm:bls12381}(3) proves concrete non-triviality $e \neq 1$ directly on \texttt{BLS12-381} $(G_2, G_1)$.
-  \item \textbf{\texttt{BLS12-381} subgroup orders vs.\ full curve point counts:} \Cref{thm:bls12381} certifies unconditional primality of $p$ and $r$ and exact subgroup orders $r \cdot G_1 = 0$ and $r \cdot G_2 = 0$; full curve point-count identities $\#E(\F_p) = h_1 r$ and $\#E'(\F_{p^2}) = h_2 r$ are outside scope.
-  \item \textbf{Algebraic correctness vs.\ constant-time implementation hardening:} Our formalization verifies algebraic correctness and concrete field evaluation of Miller's algorithm and final exponentiation; side-channel resistance, projective/Jacobian coordinate scheduling, and low-level machine-code safety lie outside scope.
+\paragraph{Scope boundaries.}
+Four explicit boundaries delimit the verified theorems:
+\begin{enumerate}[leftmargin=*,itemsep=2pt]
+  \item \emph{$K$-rational vs.\ closed-point divisors and algebraic closure:} Over an arbitrary field $K$, \Cref{thm:dedekind}(2)--(3) defines $\ord_P$ and $\divop(f)$ at $K$-rational points and infinity; degree-zero principal divisors (\Cref{thm:dedekind}(4)), Weil reciprocity (\Cref{thm:weil-reciprocity}), and Weil pairing theory (\Cref{thm:weil-basic,thm:weil-nondeg}) assume $K$ is algebraically closed (with $\charK K \nmid n$ for \Cref{thm:weil-basic,thm:weil-nondeg}). Over finite fields, \Cref{thm:tate,thm:optimal-ate} assume $8 < |W(K)|$ so valid shifts exist in $W(K)$.
+  \item \emph{Non-degeneracy of the reduced Tate pairing:} General Galois-cohomological non-degeneracy of the reduced Tate pairing over arbitrary finite fields is outside scope; instead, \Cref{thm:optimal-ate}(3) establishes $\eopt(Q, P) = 1 \iff \langle Q, P \rangle_r = 1$ under $\gcd(c, r) = \gcd(m, r) = 1$, and \Cref{thm:bls12381}(3) proves concrete non-triviality $e \neq 1$ directly on \texttt{BLS12-381} $(G_2, G_1)$.
+  \item \emph{\texttt{BLS12-381} subgroup orders vs.\ full curve cardinalities:} \Cref{thm:bls12381} proves unconditional primality of $p$ and $r$ and exact prime-order relations $r G_1 = 0$, $r G_2 = 0$; full curve point counts $\#E_{\mathrm{BLS}}(\F_p) = h_1 r$ and $\#E'_{\mathrm{BLS}}(\F_{p^2}) = h_2 r$ are outside scope.
+  \item \emph{Algebraic correctness vs.\ constant-time machine code:} Our theorems verify mathematical correctness and concrete field evaluation; projective/Jacobian scheduling, constant-time execution, and low-level memory safety remain complementary implementation-level concerns (cf.\ \cite{ErbsenPGSC19,GaloisBLST20,HvassAranhaSpitters23}).
 \end{enumerate}
+
+\paragraph{AI Disclosure.}
+The author conceived the problem formulation, five-layer mathematical architecture, theorem specifications, and literature alignment, and takes full responsibility for the content. AI coding and proving assistants (Gemini and Claude) were used under the author's direction to assist with Lean~4 tactic drafting, certificate generation, and manuscript editing; every formal theorem is independently verified by the Lean~4 kernel.
+
+% =========================================================================
+\appendix
+\section{Complete \texttt{BLS12-381} Parameters and Certified Vectors}
+\label{app:bls-vectors}
+% =========================================================================
+
+For complete self-containment, \Cref{tab:bls-params,tab:bls-vecs} record the exact hexadecimal parameters, certificate witnesses, canonical generators $(G_1, G_2')$, Miller loop output $\mathbf{c}_{\mathrm{miller}}$, and pairing output $\mathbf{c}_{\mathrm{pairing}}$ verified in \Cref{thm:bls12381}. Under the negative-seed IETF CFRG convention \cite[App.~B]{IETFPairingFriendlyCurves}, the pairing value $e^{-1} = \towerEval(\alpha, v, -w, \mathbf{c}_{\mathrm{pairing}})$ negates the six upper-half coordinates $c_6, \dots, c_{11}$ modulo $p$.
+
+\begin{table}[htbp]
+  \centering
+  \fontsize{6.6pt}{8.0pt}\selectfont
+  \renewcommand{\arraystretch}{1.15}
+  \begin{tabular}{@{}l>{\ttfamily}l@{}}
+    \toprule
+    \textbf{Param.} & \textbf{\normalfont Exact Hexadecimal Value (Big-Endian)} \\
+    \midrule
+    $p$ & 0x1a0111ea397fe69a4b1ba7b6434bacd764774b84f38512bf6730d2a0f6b0f6241eabfffeb153ffffb9feffffffffaaab \\
+    $r$ & 0x73eda753299d7d483339d80809a1d80553bda402fffe5bfeffffffff00000001 \\
+    $|u|$ & 0xd201000000010000 \\
+    $\beta$ & 0x1a0111ea397fe699ec02408663d4de85aa0d857d89759ad4897d29650fb85f9b409427eb4f49fffd8bfd00000000aaac \\
+    $c_2$ & 0x1a0111ea397fe699ec02408663d4de85aa0d857d89759ad4897d29650fb85f9b409427eb4f49fffd8bfd00000000aaad \\
+    $x_{G_1}$ & 0x17f1d3a73197d7942695638c4fa9ac0fc3688c4f9774b905a14e3a3f171bac586c55e83ff97a1aeffb3af00adb22c6bb \\
+    $y_{G_1}$ & 0x08b3f481e3aaa0f1a09e30ed741d8ae4fcf5e095d5d00af600db18cb2c04b3edd03cc744a2888ae40caa232946c5e7e1 \\
+    $x_{G_2',0}$ & 0x024aa2b2f08f0a91260805272dc51051c6e47ad4fa403b02b4510b647ae3d1770bac0326a805bbefd48056c8c121bdb8 \\
+    $x_{G_2',1}$ & 0x13e02b6052719f607dacd3a088274f65596bd0d09920b61ab5da61bbdc7f5049334cf11213945d57e5ac7d055d042b7e \\
+    $y_{G_2',0}$ & 0x0ce5d527727d6e118cc9cdc6da2e351aadfd9baa8cbdd3a76d429a695160d12c923ac9cc3baca289e193548608b82801 \\
+    $y_{G_2',1}$ & 0x0606c4a02ea734cc32acd2b02bc28b99cb3e287e85a763af267492ab572e99ab3f370d275cec1da1aaa9075ff05f79be \\
+    \bottomrule
+  \end{tabular}
+  \caption{Exact \texttt{BLS12-381} curve parameters, cube-root CM witness $\beta$, tower witness $c_2 = 2^{(p-1)/6} \bmod p$, and canonical generators ($x_{G_2'} = x_{G_2',0} + x_{G_2',1}\alpha$, $y_{G_2'} = y_{G_2',0} + y_{G_2',1}\alpha$).}
+  \label{tab:bls-params}
+\end{table}
+
+\begin{table}[htbp]
+  \centering
+  \fontsize{6.6pt}{7.8pt}\selectfont
+  \renewcommand{\arraystretch}{1.12}
+  \begin{tabular}{@{}c>{\ttfamily}l@{}}
+    \toprule
+    \textbf{Idx} & \textbf{\normalfont Miller Loop Output $\mathbf{c}_{\mathrm{miller}}$ ($f = \mathrm{millerLoopExec}(E_{\mathrm{BLS}}, |u|, G_2, G_1)$)} \\
+    \midrule
+    0 & 0x0c227a29d42aa3e35c1457287568d9d6c0a88fbb7a1bbd119f7e82f57f05b4c78fdc112df96d89160090c936c9a5a8f7 \\
+    1 & 0x0842aea1bca0f180e6d727522a8e05e7de1c93f60ab81bd65bb523c12b89f4ee3bc9715defe11fe96ed5be5e79d7a22b \\
+    2 & 0x0ca8fad870aeabbeb00ae1f556ba5c9d83714c55c68d8c3212d9c75ef79d1d85a1acadec10913ebbcdfbfe40e5d61492 \\
+    3 & 0x061e1851d5666a147b68e89e7f19fde4d5baa6700c205161c98d1ed6225702bfb86aa8df65782dee567423b6fc322d36 \\
+    4 & 0x16c15d599ea1c4e585df9b85963172072724dcfa1a3fa196335661300a6689bcf662d10c6933dd44c37df1bf54484399 \\
+    5 & 0x0986f46f7190b45b97305e767942e317057df44f3ed28a2bc92979d7f771045c5e2788fe421efffb93885c6129ff3697 \\
+    6 & 0x152d9ad567d4a105601670837dbdd03bc90dede91faa0b93ef698fff9bd19cb4899e08f174f378ada7aa0fcab606558f \\
+    7 & 0x02248f8023702afe974df3d4c6c11f23a173e4fbc45bbe758e4107cc8831f69e4eff8221830a4f1e32541b6dad2f6e0a \\
+    8 & 0x1845edd490625c50eda6215f1ba9fef33d1b60bb8c6de5171db193f0e4afb84cc481a5dfd7904fc4670d09501b8b8989 \\
+    9 & 0x13afcddc579ee9280a78f54f9ab8a93b6d2848f29e65efaf89bea05ee5b4dbfd0a2f566325b09ccef48723954d226586 \\
+    10 & 0x1847e04ac3b9e0d3fe02892b3d62ba0d2f4c31195c038d1aa46d9cbb932d97a54771f6b1e4f907d17bfd9bd6a6d8e502 \\
+    11 & 0x035f1fa8a1eb2568e8c54925eafd2f0812cdc58b6837a1a75bf63dbed06c754fcd97a591e8aa18d1585fb009685c8892 \\
+    \midrule
+    \textbf{Idx} & \textbf{\normalfont Final Pairing Output $\mathbf{c}_{\mathrm{pairing}}$ ($e = f^{(p^{12}-1)/r}$, \code{py\_ecc}; IETF CFRG $= e^{-1}$ negates $c_6, \dots, c_{11}$)} \\
+    \midrule
+    0 & 0x11619b45f61edfe3b47a15fac19442526ff489dcda25e59121d9931438907dfd448299a87dde3a649bdba96e84d54558 \\
+    1 & 0x153ce14a76a53e205ba8f275ef1137c56a566f638b52d34ba3bf3bf22f277d70f76316218c0dfd583a394b8448d2be7f \\
+    2 & 0x095668fb4a02fe930ed44767834c915b283b1c6ca98c047bd4c272e9ac3f3ba6ff0b05a93e59c71fba77bce995f04692 \\
+    3 & 0x16deedaa683124fe7260085184d88f7d036b86f53bb5b7f1fc5e248814782065413e7d958d17960109ea006b2afdeb5f \\
+    4 & 0x09c92cf02f3cd3d2f9d34bc44eee0dd50314ed44ca5d30ce6a9ec0539be7a86b121edc61839ccc908c4bdde256cd6048 \\
+    5 & 0x111061f398efc2a97ff825b04d21089e24fd8b93a47e41e60eae7e9b2a38d54fa4dedced0811c34ce528781ab9e929c7 \\
+    6 & 0x181414f71cf9c11f9b1060ac800c903b1676d52b16251674f3df408a79cf5f1e91b0b36a8ef580e44dd85264597046ef \\
+    7 & 0x11780ac3c545c705a3026d9fdb4af55eed32a2d765557f598bba4c626d657c12466c6f263dfd816255a2308da4ccd83c \\
+    8 & 0x0b9f4a97f83340ba78c2be55d79fa3fc784d97a22e14b058d1da3d5144892232f89d120c5d0d5f79097ab432bc9b3e9b \\
+    9 & 0x0a1ad2d1da290971360be31d875d054dfa8f6401ef4ef1e43339789b560e27c7da8014ff13b26a00a4e8b3ff5498eccd \\
+    10 & 0x09710eb1905115e5d0299652d3ceaeeaf2fbcca0ba8423d5b134adb0f6a49daf4a2bec8bd60c767850e2a99573b86133 \\
+    11 & 0x05ac909b08f9f5b3eaf9604f2787a41b96574464de4e9132d7131553d61b189d5cbf747622fa9ee0595bfe508888ec6e \\
+    \bottomrule
+  \end{tabular}
+  \caption{Certified $\F_{p^{12}}$ coordinate vectors for the \texttt{BLS12-381} Miller loop and final pairing.}
+  \label{tab:bls-vecs}
+\end{table}
 
 \bibliographystyle{alpha}
 \bibliography{references}
