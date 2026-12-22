@@ -19,15 +19,19 @@ project:
     (1) `coordinateRing_isDedekindDomain_and_principal_deg_zero`: proves that
     for any smooth affine Weierstrass curve `W` over any field `K` (in all
     characteristics, including char 2 and char 3), `W.CoordinateRing` is a
-    Dedekind domain, `ordAt` defines discrete valuations at all affine points
-    and infinity with finite support, and over an algebraically closed field
-    every nonzero rational function has degree-zero principal divisor and
-    trivial principal divisor implies constant;
+    Dedekind domain, `ordAt` defines discrete valuations at each `K`-rational
+    point (affine points over `K` and infinity) with finite support (so
+    `principalDivisor` restricts the ordinary principal divisor to
+    `K`-rational points, agreeing with the full principal divisor over
+    `[IsAlgClosed K]`), and over an algebraically closed field every nonzero
+    rational function has degree-zero principal divisor and trivial
+    principal divisor implies constant;
     (2) `line_and_vertical_divisor_group_law`: proves exact principal divisors
     for `vertFun`, `lineFun`, and `chordTangentFun` over any field `K`.
     Milestone M2 (Theorem 3):
     (3) `weil_reciprocity`: proves genuine Weil reciprocity `f(div g) = g(div f)`
-    including evaluation at infinity over any algebraically closed field in all
+    for all nonzero rational functions `f, g` whose principal divisors have
+    disjoint supports, including evaluation at infinity over any algebraically closed field in all
     characteristics via a global tame-symbol product formula `∏_P [f, g]_P = 1`,
     coordinate-ring negation involution, exact fiber-norm multiplicity, and
     Steinberg subtraction reduction.
@@ -51,10 +55,12 @@ project:
     `millerLoopExec` (and accumulator `(millerLoopAux W P Q n).2 = n • P`) and
     abstract divisor-function evaluation `evalAt W Q (millerFun W n P)` over
     any field `K` whenever `Q` avoids `0` and `±(k • P)` for `1 ≤ k ≤ n`;
-    (8) `tate_pairing_well_defined_and_bilinear`: proves shift-independence,
-    triviality on `n • R`, bilinearity in both arguments, `n`-th root of unity,
-    and the unshifted formula `tatePairing W n q P Q = evalAt W Q (millerFun W n P)^((q-1)/n)`
-    for the reduced Tate–Lichtenbaum pairing over finite fields (`8 < Nat.card W.Point`);
+    (8) `tate_pairing_well_defined_and_bilinear`: proves for the shifted
+    reduced Tate–Lichtenbaum pairing over finite fields (`8 < Nat.card W.Point`)
+    shift-independence, triviality on `n • R`, bilinearity in both arguments
+    (all holding for every `Q`, including `Q = 0`), and `n`-th root of unity,
+    together with the direct unshifted formula `tatePairing W n q P Q = evalAt W Q (millerFun W n P)^((q-1)/n)`
+    specifically for `Q ≠ 0` and `Q ≠ P`;
     (9) `optimal_ate_pairing_bilinear_and_tate_relation`: proves a signed
     single-loop Ate power identity `e_opt(Q, P)^c = e_Tate(Q, P)^m` (single
     signed Miller function `millerFunInt W u Q` followed by final
