@@ -11,6 +11,7 @@ The curve `BLS12-381` is used, among others, by Ethereum's execution-layer preco
 - **Live executable `BLS12-381` $\mathbb{F}_{p^{12}}$ tower:** [`EcPairingsMiller/ExecutableBLS12381.lean`](EcPairingsMiller/ExecutableBLS12381.lean) (computable `[Field Fp12Exec]` for live `#eval`)
 - **Paper:** [`paper/main.tex`](paper/main.tex), with benchmark data in [`paper/data/benchmarks.json`](paper/data/benchmarks.json); a shorter technical write-up is in [`PAPER.md`](PAPER.md)
 - **Palomar metadata:** [`formalization.yaml`](formalization.yaml) & [`comparator.json`](comparator.json)
+- **Archival records:** Zenodo DOI [`10.5281/zenodo.25608632`](https://doi.org/10.5281/zenodo.25608632) · Palomar Registry [`PALOMAR-2026-12-24-000194`](https://palomar-registry.org/entry?id=PALOMAR-2026-12-24-000194&version=1) · Hexagon [`hexagon:2612.07280`](https://hexagonmath.org/2612.07280v1)
 
 ---
 

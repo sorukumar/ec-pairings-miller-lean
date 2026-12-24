@@ -3,7 +3,18 @@ message: "If you use this formalization or technical write-up, please cite it us
 title: "Weil Reciprocity and Elliptic-Curve Pairings in Lean 4, with a Kernel-Checked BLS12-381 Evaluation"
 type: software
 version: "v1.0.0"
-date-released: 2026-12-23
+date-released: 2026-12-24
+doi: 10.5281/zenodo.25608632
+identifiers:
+  - type: doi
+    value: 10.5281/zenodo.25608632
+    description: Zenodo archival preprint and benchmark reproducibility bundle
+  - type: url
+    value: "https://palomar-registry.org/entry?id=PALOMAR-2026-12-24-000194&version=1"
+    description: Palomar Registry independent Lean 4 verification record (PALOMAR-2026-12-24-000194)
+  - type: url
+    value: "https://hexagonmath.org/2612.07280v1"
+    description: Hexagon preprint (hexagon:2612.07280)
 authors:
   - family-names: Kumar
     given-names: Saurabh
@@ -58,3 +69,16 @@ keywords:
   - Lean 4
   - Formal Verification
   - Mathlib
+
+preferred-citation:
+  type: article
+  title: "Weil Reciprocity and Elliptic-Curve Pairings in Lean 4, with a Kernel-Checked BLS12-381 Evaluation"
+  authors:
+    - family-names: Kumar
+      given-names: Saurabh
+      orcid: "https://orcid.org/0009-0004-7944-3492"
+      affiliation: "Bitcoin Data Labs"
+  year: 2026
+  month: 12
+  doi: 10.5281/zenodo.25608632
+  url: "https://doi.org/10.5281/zenodo.25608632"
