@@ -84,14 +84,6 @@
   url          = {https://eprint.iacr.org/2020/875}
 }
 
-@misc{IETFPairingFriendlyCurves,
-  author       = {Sakemi, Y. and Kobayashi, T. and Saito, T. and Wahby, R.},
-  title        = {Pairing-Friendly Curves},
-  howpublished = {IETF CFRG Internet-Draft \texttt{draft-irtf-cfrg-pairing-friendly-curves-11}},
-  year         = {2023},
-  url          = {https://datatracker.ietf.org/doc/html/draft-irtf-cfrg-pairing-friendly-curves-11}
-}
-
 @article{BonehLynnShacham04,
   author  = {Boneh, Dan and Lynn, Ben and Shacham, Hovav},
   title   = {Short Signatures from the {W}eil Pairing},
@@ -217,7 +209,7 @@
 
 @phdthesis{Bartzia17,
   author = {Bartzia, Evmorfia-Iro},
-  title  = {A Formalization of Elliptic Curves for Cryptography},
+  title  = {Une formalisation des courbes elliptiques pour la cryptographie},
   school = {Universit{\'e} Paris-Saclay},
   year   = {2017},
   url    = {https://theses.hal.science/tel-01563979}
@@ -251,18 +243,6 @@
   publisher = {ACM},
   year      = {2017},
   doi       = {10.1145/3133956.3134078}
-}
-
-@inproceedings{BartheGHZ11,
-  author    = {Barthe, Gilles and Gr{\'e}goire, Benjamin and Heraud, Sylvain and {Zanella B{\'e}guelin}, Santiago},
-  title     = {Computer-Aided Security Proofs for the Working Cryptographer},
-  booktitle = {Advances in Cryptology -- {CRYPTO} 2011},
-  series    = {Lecture Notes in Computer Science},
-  volume    = {6841},
-  pages     = {71--90},
-  publisher = {Springer},
-  year      = {2011},
-  doi       = {10.1007/978-3-642-22792-9_5}
 }
 
 @inproceedings{HvassAranhaSpitters23,
@@ -299,18 +279,118 @@
   note      = {arXiv:2311.08858}
 }
 
+@misc{IETFPairingFriendlyCurves,
+  author       = {Sakemi, Yumi and Kanno, Satoru and Wahby, Riad S.},
+  title        = {Pairing-Friendly Curves},
+  howpublished = {Internet-Draft \texttt{draft-irtf-cfrg-pairing-friendly-curves-16}, IRTF CFRG, work in progress},
+  month        = nov,
+  year         = {2026},
+  url          = {https://datatracker.ietf.org/doc/html/draft-irtf-cfrg-pairing-friendly-curves-16}
+}
+
 @misc{GaloisBLST20,
   author       = {{Galois, Inc.}},
-  title        = {{BLST-Verification}: Formal Verification of the \texttt{blst} {BLS12-381} Library},
+  title        = {{BLST-Verification}},
   howpublished = {GitHub repository},
-  year         = {2020},
+  year         = {2026},
+  note         = {Accessed 23 December 2026},
   url          = {https://github.com/GaloisInc/BLST-Verification}
 }
 
 @misc{AUCOBRAAUCurves,
-  author       = {Aranha, Diego F. and Holdsbjerg-Larsen, Rasmus and Hvass, Benjamin Salling and Spitters, Bas},
-  title        = {{AUCurves}: Verified Synthesis of Pairing-Friendly Elliptic Curve Implementations},
-  howpublished = {GitHub repository, {AU-COBRA}},
-  year         = {2025},
+  author       = {{AUCurves contributors}},
+  title        = {{AUCurves}},
+  howpublished = {GitHub repository},
+  note         = {Accessed 23 December 2026},
+  year         = {2026},
   url          = {https://github.com/AU-COBRA/AUCurves}
+}
+
+@misc{EthLib,
+  author       = {{EthLib contributors}},
+  title        = {{EthLib}: Formally Verified {Ethereum} Primitives, Written in {Lean}},
+  howpublished = {GitHub repository, commit \texttt{8fff080}},
+  note         = {Accessed 23 December 2026},
+  year         = {2026},
+  url          = {https://github.com/ethereum/EthLib}
+}
+
+@misc{StollAddSubMap,
+  author       = {Stoll, Michael},
+  title        = {The Addition-and-Subtraction Map on $x$-Coordinates; The Na{\"i}ve Height and the Approximate Parallelogram Law},
+  howpublished = {Mathlib, files \path{AlgebraicGeometry/EllipticCurve/Affine/AddSubMap.lean} and \path{NumberTheory/Height/EllipticCurve.lean}},
+  year         = {2026},
+  url          = {https://github.com/leanprover-community/mathlib4}
+}
+
+@misc{Miller1986,
+  author       = {Miller, Victor S.},
+  title        = {Short Programs for Functions on Curves},
+  howpublished = {Unpublished manuscript, IBM Thomas J. Watson Research Center},
+  year         = {1986},
+  url          = {https://crypto.stanford.edu/miller/miller.pdf}
+}
+
+@book{Serre1988,
+  author    = {Serre, Jean-Pierre},
+  title     = {Algebraic Groups and Class Fields},
+  series    = {Graduate Texts in Mathematics},
+  volume    = {117},
+  publisher = {Springer},
+  year      = {1988},
+  doi       = {10.1007/978-1-4612-1035-1}
+}
+
+@article{Howe1996,
+  author  = {Howe, Everett W.},
+  title   = {The {W}eil Pairing and the {H}ilbert Symbol},
+  journal = {Mathematische Annalen},
+  volume  = {305},
+  number  = {1},
+  pages   = {387--392},
+  year    = {1996},
+  doi     = {10.1007/BF01444229}
+}
+
+@article{ChahalSoomroTop2014,
+  author  = {Chahal, Jasbir S. and Soomro, Afzal and Top, Jaap},
+  title   = {A Supplement to {M}anin's Proof of the {H}asse Inequality},
+  journal = {Rocky Mountain Journal of Mathematics},
+  volume  = {44},
+  number  = {5},
+  pages   = {1457--1470},
+  year    = {2014},
+  doi     = {10.1216/RMJ-2014-44-5-1457}
+}
+
+@inproceedings{HalesRaya2020,
+  author    = {Hales, Thomas and Raya, Rodrigo},
+  title     = {Formal Proof of the Group Law for {E}dwards Elliptic Curves},
+  booktitle = {Automated Reasoning ({IJCAR} 2020)},
+  series    = {Lecture Notes in Computer Science},
+  volume    = {12167},
+  pages     = {254--269},
+  publisher = {Springer},
+  year      = {2020},
+  doi       = {10.1007/978-3-030-51054-1_15}
+}
+
+@inproceedings{BartheOZ2011,
+  author    = {Barthe, Gilles and Olmedo, Federico and {Zanella B{\'e}guelin}, Santiago},
+  title     = {Verifiable Security of {B}oneh-{F}ranklin Identity-Based Encryption},
+  booktitle = {Provable Security ({ProvSec} 2011)},
+  series    = {Lecture Notes in Computer Science},
+  volume    = {6980},
+  pages     = {68--83},
+  publisher = {Springer},
+  year      = {2011},
+  doi       = {10.1007/978-3-642-24316-5_7}
+}
+
+@misc{Lean4Lean,
+  author       = {Carneiro, Mario},
+  title        = {{Lean4Lean}: Verifying a Typechecker for {Lean}, in {Lean}},
+  howpublished = {arXiv:2403.14064},
+  year         = {2024},
+  url          = {https://arxiv.org/abs/2403.14064}
 }
