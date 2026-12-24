@@ -1,4 +1,4 @@
-# Complete Machine-Checked Elliptic Curve Pairings, Miller's Algorithm, and Concrete BLS12-381 Evaluation
+# Weil Reciprocity and Elliptic-Curve Pairings in Lean 4, with a Kernel-Checked BLS12-381 Evaluation
 
 **Author:** Saurabh Kumar ([ORCID: 0009-0004-7944-3492](https://orcid.org/0009-0004-7944-3492))  
 **Formalization:** Lean 4 (`v4.35.0` + Mathlib), [`Challenge.lean`](Challenge.lean) & [`Solution.lean`](Solution.lean)  

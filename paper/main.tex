@@ -81,7 +81,7 @@
     \small \texttt{sorukumar@bitcoindatalabs.org}
   }
 \fi
-\date{December 2026}
+\date{23 December 2026}
 
 \begin{document}
 \maketitle
@@ -1124,7 +1124,12 @@ The numbers in \Cref{tab:bls-params,tab:bls-pairing} are hexadecimal, with leadi
   \label{tab:bls-pairing}
 \end{table}
 
+\begingroup
+\small
+\let\oldthebibliography\thebibliography
+\renewcommand{\thebibliography}[1]{\oldthebibliography{#1}\setlength{\itemsep}{2pt plus 1pt minus 0.5pt}}
 \bibliographystyle{alphadoi}
 \bibliography{references}
+\endgroup
 
 \end{document}

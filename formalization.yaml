@@ -2,7 +2,7 @@
 version: "v0.4"
 
 project:
-  name: "Complete Machine-Checked Elliptic Curve Pairings, Miller's Algorithm, and Concrete BLS12-381 Evaluation"
+  name: "Weil Reciprocity and Elliptic-Curve Pairings in Lean 4, with a Kernel-Checked BLS12-381 Evaluation"
   description: >-
     Machine-checked Lean 4 (v4.35.0 + Mathlib) formalization proving ten
     theorems across five milestones (M1–M5) on elliptic curve divisors, Weil
@@ -185,14 +185,17 @@ sources:
     note: >-
       Specifies the BLS12-381 parameters (`p`, `r`, negative seed
       `u = -0xd201000000010000`, canonical tower `𝔽_{p¹²}`, generators `G₁`
-      and `G₂`) and Appendix B pairing test vector certified purely in Lean's
-      kernel in Theorem 10. Original verification contributions in Theorem 10:
-      unconditional kernel-checked primality of 381-bit `p` and 255-bit `r`,
-      balanced logarithmic-depth `Chain` certificates (zero `native_decide`),
-      exact reconciliation of the `py_ecc` `|u|`-loop convention `e` with the
-      negative-seed IETF CFRG `optimalAtePairing` value `e⁻¹`, universal field
-      transport across all fields carrying tower roots `(α, v, w)`, and live
-      `#eval` execution on computable `Fp12Exec`.
+      and `G₂`) and pairing test vector. Theorem 10 certifies the pairing
+      outputs against the in-repository coefficient vectors
+      `bls12381_miller_vec` and `bls12381_pairing_vec` in `Challenge.lean`
+      inside Lean's kernel (zero `native_decide`), together with kernel-checked
+      primality of 381-bit `p` and 255-bit `r`, reconciliation of the `|u|`-loop
+      output `e` with the negative-seed `optimalAtePairing` value `e⁻¹`,
+      universal field transport across all fields carrying tower roots
+      `(α, v, w)`, and live `#eval` execution on computable `Fp12Exec`.
+      Agreement of those in-repository vectors with `py_ecc` 8.0.0 and the
+      IETF CFRG draft Appendix B/C test vector was verified separately outside
+      Lean as interoperability evidence.
     author_endorsement: "not-contacted"
   - title: "Efficient Final Exponentiation via Cyclotomic Structure for Pairings over Families of Elliptic Curves"
     authors:
@@ -236,7 +239,35 @@ sources:
       family instantiated concretely on BLS12-381 in Theorem 10.
     author_endorsement: "not-contacted"
 
-related_formalizations: []
+related_formalizations:
+  - id: "https://github.com/ethereum/EthLib"
+    relationship: "independent"
+    note: >-
+      Prior Lean 4 library (commit 8fff080) independently proving that
+      Ethereum's BLS12-381 and alt_bn128 pairings are bilinear for all scalars
+      and non-degenerate via Weil reciprocity for quotients of products of
+      lines. Our development targets the general all-characteristic theory
+      (Dedekind coordinate ring, arbitrary-function Weil reciprocity, Weil
+      pairing non-degeneracy, |E[n]| = n^2); for BLS12-381 itself, EthLib
+      proves general scalar bilinearity in Lean whereas Theorem 10 proves two
+      concrete bilinearity identities (Corollary 8.3 in the paper derives full
+      bilinearity from Theorem 9(2)).
+  - id: "https://github.com/leanprover-community/mathlib4"
+    relationship: "independent"
+    note: >-
+      Michael Stoll's Mathlib formalization of the addition-and-subtraction
+      x-coordinate formulas (AlgebraicGeometry/EllipticCurve/Affine/AddSubMap.lean)
+      and the approximate parallelogram law for heights
+      (NumberTheory/Height/EllipticCurve.lean). Our development independently
+      proves an equivalent Bezout-discriminant identity and applies it to
+      function-field pole degrees to establish the exact parallelogram law and
+      |E[n]| = n^2 in Theorem 6.
+  - id: "doi:10.4230/LIPIcs.ITP.2023.6"
+    relationship: "builds-on"
+    note: >-
+      Angdinata and Xu's Lean formalization of the Weierstrass elliptic-curve
+      group law in Mathlib, on whose coordinate-ring ideals and norm lemmas
+      Theorems 1 and 2 build directly.
 
 classification:
   arxiv:

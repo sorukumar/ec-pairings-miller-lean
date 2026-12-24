@@ -1,9 +1,9 @@
 cff-version: 1.2.0
 message: "If you use this formalization or technical write-up, please cite it using the metadata below."
-title: "Complete Machine-Checked Elliptic Curve Pairings, Miller's Algorithm, and Concrete BLS12-381 Evaluation (Lean 4 Formalization)"
+title: "Weil Reciprocity and Elliptic-Curve Pairings in Lean 4, with a Kernel-Checked BLS12-381 Evaluation"
 type: software
 version: "v1.0.0"
-date-released: 2026-12-17
+date-released: 2026-12-23
 authors:
   - family-names: Kumar
     given-names: Saurabh

@@ -1,4 +1,4 @@
-# Complete Machine-Checked Elliptic Curve Pairings, Miller's Algorithm & Concrete BLS12-381 Evaluation
+# Weil Reciprocity and Elliptic-Curve Pairings in Lean 4, with a Kernel-Checked BLS12-381 Evaluation
 
 A **Lean 4 (`v4.35.0` + Mathlib)** formalization proving ten theorems across five milestones (`M1`–`M5`) over Mathlib's general affine Weierstrass curves (`WeierstrassCurve.Affine`, $W.\Delta \ne 0$): from the Dedekind domain structure of coordinate rings and all-characteristic tame-symbol Weil reciprocity, through canonical Miller functions, full Weil pairing non-degeneracy, executable binary Miller loops, reduced Tate–Lichtenbaum pairings, and signed Optimal-Ate pairings, and an evaluation of the **`BLS12-381`** optimal ate pairing over $\mathbb{F}_{p^{12}}$, checked by Lean's kernel without `native_decide`, that matches `py_ecc` and the IETF CFRG test vector.
 
